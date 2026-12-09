@@ -1,4 +1,4 @@
-import { allRecipes, getRecipe, saveRecipe, saveCached, pendingCount, syncOutbox, deleteRecipe, importAll, api, currentUser, signUp, logIn, logOut, deleteAccount, legacyRecipes, moveLegacyRecipes } from './db.js';
+import { allRecipes, getRecipe, saveRecipe, saveCached, pendingCount, syncOutbox, deleteRecipe, importAll, api, currentUser, resetPassword, signUp, logIn, logOut, deleteAccount, legacyRecipes, moveLegacyRecipes } from './db.js';
 import { parseRecipeText } from './parse-text.js';
 import { t, tn, lang, setLang } from './i18n.js';
 import { $, $$, view, esc, lines, toast, fmtMins, resizeImage, pickFiles, openSheet, download } from './ui.js';
@@ -37,8 +37,8 @@ function scaleLine(line, f) {
 }
 
 // ---------- views ----------
-async function renderList() {
-  const recipes = await allRecipes();
+async function renderList(loaded) {
+  const recipes = loaded ?? await allRecipes();
   const tags = [...new Set(recipes.flatMap(r => r.tags || []))].sort();
   const collections = [...new Set(recipes.flatMap(r => r.collections || []))].sort();
   const q = listQuery.toLowerCase();
@@ -65,16 +65,28 @@ async function renderList() {
         <p>${t('Add your first one. Write it yourself, snap a photo of a cookbook page, or paste a link.')}</p>
         <button class="btn primary" data-action="add">${t('Add a recipe')}</button>
       </div>` :
-      shown.length ? `<div class="grid">${shown.map(card).join('')}</div>` : `<p class="muted center">${t('Nothing matches “{q}”.', { q: esc(listQuery) })}</p>`}`;
+      shown.length ? `<div class="grid">${shown.slice(0, 40).map(card).join('')}</div>` : `<p class="muted center">${t('Nothing matches “{q}”.', { q: esc(listQuery) })}</p>`}`;
 
+  if (shown.length > 40) {
+    const more = document.createElement('button');
+    more.className = 'btn';
+    more.textContent = t('Show more');
+    let count = 40;
+    more.onclick = () => {
+      $('.grid').insertAdjacentHTML('beforeend', shown.slice(count, count + 40).map(card).join(''));
+      count += 40;
+      if (count >= shown.length) more.remove();
+    };
+    view.append(more);
+  }
   const resend = $('[data-act=resend]');
   if (resend) {
     resend.onclick = () => resendVerification(resend);
     $('[data-act=close-banner]').onclick = () => { verifyBannerClosed = true; $('.banner').remove(); };
   }
   const qi = $('#q');
-  qi.oninput = () => { listQuery = qi.value; renderList().then(() => { const n = $('#q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); };
-  view.querySelectorAll('.chip').forEach(c => (c.onclick = () => { listTag = c.dataset.tag; renderList(); }));
+  qi.oninput = () => { listQuery = qi.value; renderList(recipes).then(() => { const n = $('#q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); };
+  view.querySelectorAll('.chip').forEach(c => (c.onclick = () => { listTag = c.dataset.tag; renderList(recipes); }));
 }
 
 function card(r) {
@@ -157,7 +169,7 @@ async function renderRecipe(id) {
     };
     $('[data-action=delete]').onclick = async () => {
       if (!confirm(t('Delete “{title}”?', { title: r.title }))) return;
-      try { await deleteRecipe(r.id); toast(t('Recipe deleted')); location.hash = '#/'; } catch (e) { toast(e.message); }
+      try { await deleteRecipe(r.id, r.updatedAt); toast(t('Recipe deleted')); location.hash = '#/'; } catch (e) { toast(e.message); }
     };
     $('[data-action=share]').onclick = () => shareRecipe(r);
     $('[data-action=cook]').onclick = () => { cookFactor = factor; location.hash = `#/cook/${r.id}`; };
@@ -415,7 +427,13 @@ function renderSettings() {
     try { await deleteAccount(); user = null; toast(t('Your account was deleted')); location.hash = '#/'; route(); } catch (e) { toast(e.message); }
   };
   $('[data-act=export]').onclick = async () => {
-    const data = JSON.stringify({ app: 'recipe-box', version: 2, exportedAt: new Date().toISOString(), recipes: await allRecipes() });
+    const recipes = await allRecipes();
+    try {
+      for (const recipe of recipes) {
+        if (recipe.image?.startsWith('/api/')) recipe.image = (await api('/api/recipes/' + recipe.id)).image;
+      }
+    } catch (error) { toast(error.message); return; }
+    const data = JSON.stringify({ app: 'recipe-box', version: 2, exportedAt: new Date().toISOString(), recipes });
     download(`recipes-${new Date().toISOString().slice(0, 10)}.json`, data);
   };
   $('[data-act=import]').onclick = async () => {
@@ -527,7 +545,7 @@ function renderReset(token) {
     const btn = form.querySelector('button'); const err = form.querySelector('.error');
     btn.disabled = true; err.hidden = true;
     try {
-      ({ user } = await api('/api/reset', { method: 'POST', body: { token, password: form.password.value } }));
+      user = await resetPassword({ token, password: form.password.value });
       renderChrome();
       toast(t('Password changed. You are logged in.'), 4000);
       location.replace('#/');
@@ -716,12 +734,13 @@ async function updateNetPill() {
   let n = 0; try { n = await pendingCount(); } catch {}
   const offline = navigator.onLine === false;
   pill.hidden = !user || (!offline && !n);
-  pill.textContent = offline ? (n ? t('Offline · {n} to sync', { n }) : t('Offline')) : t('Syncing {n}…', { n });
+  pill.textContent = offline ? (n ? t('Offline · {n} to sync', { n }) : t('Offline')) : t('{n} pending', { n });
 }
 window.addEventListener('online', updateNetPill);
 window.addEventListener('offline', updateNetPill);
+window.addEventListener('rb-sync-error', e => toast(e.detail, 6000));
 window.addEventListener('rb-pending', updateNetPill);
-window.addEventListener('rb-synced', e => { toast(t('Back online. Your changes are saved.')); updateNetPill(); if (!location.hash.replace(/^#\/?/, '')) route(); });
+window.addEventListener('rb-synced', async () => { if (!await pendingCount()) toast(t('Back online. Your changes are saved.')); updateNetPill(); if (!location.hash.replace(/^#\/?/, '')) route(); });
 
 function renderChrome() {
   updateNetPill();
