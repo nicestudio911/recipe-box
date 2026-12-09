@@ -86,6 +86,28 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
+// Sends a video file as the raw request body (too big for JSON), with upload progress
+export function uploadVideo(file, path, onProgress) {
+  const owner = account;
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', path);
+    xhr.setRequestHeader('Content-Type', /^(video|audio)\//.test(file.type) ? file.type : 'video/mp4');
+    xhr.setRequestHeader('X-Recipe-Upload', '1');
+    if (owner) xhr.setRequestHeader('X-Account-Id', owner);
+    xhr.upload.onprogress = e => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    xhr.upload.onload = () => onProgress?.(1);
+    xhr.onerror = () => reject(new ApiError(t('You are offline. Connect to the internet and try again.'), 0));
+    xhr.onload = () => {
+      let data = {}; try { data = JSON.parse(xhr.responseText); } catch {}
+      if (owner !== account) return reject(new ApiError('Account changed', 401));
+      if (xhr.status >= 400) return reject(new ApiError(t(data.error || 'Something went wrong'), xhr.status));
+      resolve(data);
+    };
+    xhr.send(file);
+  });
+}
+
 // ---------- account ----------
 export async function currentUser() {
   try {

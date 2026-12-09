@@ -6,6 +6,7 @@ A recipe app for phone and web, from one codebase (an installable web app).
 - **Import from a photo**: take a picture with the camera or upload one or more photos of a cookbook page or a handwritten card. With AI turned on, Claude reads the photos (handwriting too); otherwise text recognition runs on the device (English and Bulgarian). The text is then split into title, ingredients and steps for you to check.
 - **Import from a link**: paste a recipe page address. Works with most recipe sites (schema.org data), with a fallback for simpler pages. On Android you can also use Share → Recipe Box from the browser once installed.
 - **Social media posts**: YouTube (videos and Shorts), TikTok, Instagram and Facebook links. The recipe is read from the caption or video description; with AI turned on (`ANTHROPIC_API_KEY`), free-form captions are structured by Claude and YouTube subtitles are used for recipes that are only spoken. Instagram and Facebook often share only part of a caption, or nothing for private posts; the app says so and offers "Paste text".
+- **Import from a video**: upload a cooking video saved on the phone (for example from TikTok or Instagram, up to 200 MB; the first 15 minutes are read). The server uses ffmpeg to look at 2 frames a second, drop repeats and send up to 32 frames to Claude, so recipe text cards shown for only a second or two are still read. If a speech-to-text key is set (`GROQ_API_KEY` or `OPENAI_API_KEY`), what is said is used too; without one, only the on-screen text is read. Needs `ANTHROPIC_API_KEY`.
 - **Paste text**: paste a recipe from a message or document.
 - Search, tags, favourites, collections, ½×/2×/3× quantity scaling, tick off ingredients and steps, backup and restore.
 - **Cooking mode**: one step at a time in big text, screen stays on, kitchen timers started from times found in the steps, and US ⇄ metric unit conversion.
@@ -38,6 +39,8 @@ npm test           # parser and API tests
 | `APP_URL` | request host | Public address used in email links, e.g. `https://recipe-box-ivan.fly.dev` |
 | `BREVO_API_KEY` or `RESEND_API_KEY`, plus `MAIL_FROM` | off | Email service for verification and password reset (see DEPLOY.md). Without them those features are hidden. |
 | `ANTHROPIC_API_KEY` | off | Turns on AI (Claude): reading photos, social media captions and video subtitles, and nutrition estimates. `ANTHROPIC_MODEL` overrides the model (default `claude-opus-5-5`). AI imports are limited to 40 per user per day. |
+| `GROQ_API_KEY` | off | Speech-to-text for video imports with Groq (`whisper-large-v3`, about $0.11 per hour of audio). |
+| `OPENAI_API_KEY` | off | Speech-to-text for video imports with OpenAI (`gpt-4o-mini-transcribe`), used if no Groq key is set. `TRANSCRIBE_MODEL` overrides the model for either. |
 | `ALERT_EMAIL` | off | Address that gets an email when the server, an AI import or the app in a browser hits an error (needs the email service). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | off | Turns on "Continue with Google" (see DEPLOY.md). |
 | `YOUTUBE_API_KEY` | off | Reads YouTube descriptions through the official YouTube Data API. Without it the app reads the video page, which YouTube often blocks for servers on regular (non-Shorts) videos (see DEPLOY.md). |
@@ -72,6 +75,7 @@ A privacy policy (`/privacy.html`) and terms (`/terms.html`) are included, in En
 - `lib/store.js`: SQLite tables for users, sessions and recipes; password hashing; input cleaning.
 - `lib/extract.js`: turns a page into a recipe (JSON-LD → microdata → headings heuristic).
 - `lib/social.js`, `lib/ai.js`: social media imports and the Claude calls (photos, captions, nutrition).
+- `lib/video.js`: video imports (ffmpeg, speech-to-text).
 - `lib/mail.js`, `lib/alerts.js`, `lib/google.js`, `lib/share-page.js`: email, error alerts, Google sign-in, and the public page for shared recipes.
 - `public/js/parse-text.js`: turns OCR or pasted text into a recipe (English and Bulgarian section names and units).
 - `public/js/shopping.js`, `planner.js`, `cook.js`, `timers.js`, `units.js`, `i18n.js`: shopping list, meal plan, cooking mode, timers, unit conversion and translations.
