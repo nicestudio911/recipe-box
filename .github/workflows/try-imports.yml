@@ -8,8 +8,8 @@ on:
         description: Links to try, separated by spaces (leave empty to only check the live app)
         required: false
         default: ''
-      save_pages:
-        description: Save the raw pages the sites sent (for debugging)
+      show_pages:
+        description: Describe the raw pages the sites sent (for debugging)
         type: boolean
         default: false
 
@@ -33,11 +33,5 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           URLS: ${{ inputs.urls }}
-          DUMP_DIR: ${{ inputs.save_pages && 'pages' || '' }}
+          SHOW_PAGES: ${{ inputs.show_pages && '1' || '' }}
         run: node --disable-warning=ExperimentalWarning scripts/try-import.mjs $URLS
-      - uses: actions/upload-artifact@v4
-        if: always() && inputs.save_pages
-        with:
-          name: pages
-          path: pages/
-          if-no-files-found: ignore
