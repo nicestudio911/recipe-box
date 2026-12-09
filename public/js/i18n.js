@@ -29,6 +29,15 @@ export function tn(n, one, many) {
 }
 
 const BG = {
+  'Restore adds missing recipes and skips existing ones.': 'Възстановяването добавя липсващите рецепти и пропуска съществуващите.',
+  'Trash': 'Кошче',
+  'Deleted recipes can be restored for 30 days.': 'Изтритите рецепти могат да се възстановят в рамките на 30 дни.',
+  'View deleted recipes': 'Виж изтритите рецепти',
+  'Restore': 'Възстанови',
+  'Trash is empty': 'Кошчето е празно',
+  'This list changed on another device. Choose which version to keep.': 'Списъкът е променен на друго устройство. Изберете коя версия да запазите.',
+  'Keep this device': 'Запази от това устройство',
+  'Use server version': 'Използвай версията от сървъра',
   'Show more': 'Покажи още',
   '{n} pending': '{n} изчакват синхронизиране',
   'Conflict copy': 'Копие при конфликт',

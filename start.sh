@@ -18,7 +18,7 @@ fi
 if [ -n "$BUCKET_NAME" ] && command -v litestream >/dev/null 2>&1; then
   echo "Backups: on (bucket $BUCKET_NAME)"
   # New or wiped disk: bring back the latest backup before starting
-  $AS_NODE litestream restore -config /app/litestream.yml -if-db-not-exists -if-replica-exists "$DATA_DIR/recipes.db" || echo "Backups: restore failed, starting with the disk as it is"
+  $AS_NODE litestream restore -config /app/litestream.yml -if-db-not-exists -if-replica-exists "$DATA_DIR/recipes.db"
   exec $AS_NODE litestream replicate -config /app/litestream.yml -exec "$APP"
 fi
 
