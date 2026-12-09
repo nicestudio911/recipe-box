@@ -49,10 +49,61 @@ function joinWrapped(lines) {
   return out;
 }
 
-const stripNum = s => s.replace(STEP_NUM, '').replace(BULLET, '').trim();
+const stripNum = s => s.replace(STEP_NUM, '').replace(/^\s*[•\-–*·]\s*/, '').trim();
+
+// Captions often reach us as one long line: TikTok, Facebook and link previews drop the line breaks.
+// Put breaks back before inline section headers, numbered steps, bullets and (in the ingredient
+// list) before each new amount, so the line-based parser below can read it.
+const ING_WORDS = '(?:ingredients?|съставки|продукти|необходими продукти)';
+const STEP_WORDS = '(?:instructions?|directions?|method|preparation|steps|how to make(?: it)?|начин на приготвяне|приготвяне)';
+const FRACTION = '[½¼¾⅓⅔⅛]';
+const AMOUNT = `(?:\\d+(?:[.,/]\\d+)?|${FRACTION})`;
+const SPLIT_UNIT = '(?:g|gr|kg|ml|l|dl|tsp|tbsp|tbs|cups?|oz|lbs?|г|гр|кг|мл|л|ч\\.\\s?л|с\\.\\s?л|к\\.\\s?л|чаш[аи]|бр)';
+
+export function unflatten(text) {
+  return String(text || '').split(/\r?\n/).map(line => {
+    if (line.length < 120) return line;
+    const hasIngHead = new RegExp(`${ING_WORDS}\\s*[:;]`, 'iu').test(line);
+    let s = line
+      // "Ingredients:" / "Продукти:" / "Ingredients :-" anywhere in the line
+      .replace(new RegExp(`(^|[^\\p{L}])(${ING_WORDS})\\s*[:;]+\\s*-?\\s*`, 'giu'), '$1\n$2\n')
+      // "Method:" anywhere; a capitalised "Instructions" without colon when the text has an ingredients header
+      .replace(new RegExp(`(^|[^\\p{L}])(${STEP_WORDS})\\s*[:;]+\\s*-?\\s*`, 'giu'), '$1\n$2\n')
+      .replace(hasIngHead ? /(\s)(Instructions|Directions|Method|Preparation|Steps|Начин на приготвяне)(?=\s+[-–•\d\p{Lu}])\s*/gu : /$^/, '$1\n$2\n')
+      // "Step 1:" (also glued: "raspberriesStep 1:Preheat") and keycap numbers
+      .replace(/(^|[\s\p{Ll}.!?)])(?:step|стъпка)\s*(\d{1,2})\s*[:.)\-]\s*/giu, '$1\n$2. ')
+      .replace(/\s*(\d)\uFE0F?\u20E3\s*/gu, '\n$1. ')
+      // "1. Mix… 2. Bake…"
+      .replace(/([.!?)])\s+(\d{1,2})[.)]\s+(?=\p{Lu})/gu, '$1\n$2. ')
+      // " -3 cups flour -1 egg" / " • salt"
+      .replace(/\s+[-–•·]\s*(?=[\p{L}\d½¼¾⅓⅔⅛])/gu, '\n• ');
+    // Inside the ingredient list, each new amount starts a new ingredient
+    let section = '', count = 0;
+    const out = [];
+    for (const part of s.split('\n')) {
+      const head = part.trim();
+      if (new RegExp(`^${ING_WORDS}$`, 'iu').test(head)) { section = 'ing'; count = 0; out.push(part); continue; }
+      if (new RegExp(`^${STEP_WORDS}$`, 'iu').test(head)) { section = 'step'; out.push(part); continue; }
+      if (section !== 'ing') { out.push(part); continue; }
+      const items = part
+        .replace(new RegExp(`([\\p{L})])(?=${AMOUNT}\\s?${SPLIT_UNIT}(?![\\p{L}]))`, 'gu'), '$1\n')            // glued: "powder110g"
+        .replace(new RegExp(`([\\p{L})])(?<!(?:^|\\s)(?:or|и|или|to|до))\\s+(?=${AMOUNT}\\s?${SPLIT_UNIT}(?![\\p{L}]))`, 'giu'), '$1\n') // "honey 1 tsp"
+        .replace(new RegExp(`\\s*[,;]\\s*(?=${AMOUNT}\\s)`, 'gu'), '\n')                                       // "4 яйца, 400 г сирене"
+        .replace(/\)(?=\s*(?:\d|\p{Lu}))/gu, ')\n')                                                     // "(1 cup)2 eggs"
+        .split('\n');
+      for (const item of items) {
+        // a bullet that reads like an instruction ends the ingredient list
+        const bare = item.replace(/^\s*•\s*/, '');
+        if (section === 'ing' && count && (/^\d{1,2}\. /.test(bare) || !QTY_START.test(bare) && bare.trim().split(/\s+/).length >= 6)) { out.push('Method'); section = 'step'; }
+        out.push(item); count++;
+      }
+    }
+    return out.join('\n');
+  }).join('\n');
+}
 
 export function parseRecipeText(text) {
-  const lines = String(text || '').split(/\r?\n/).map(tidy).filter(l => l && !/^[\W\d_]{1,3}$/.test(l));
+  const lines = unflatten(text).split(/\r?\n/).map(tidy).filter(l => l && !/^[\W\d_]{1,3}$/.test(l));
   const result = { title: '', servings: '', totalTime: null, ingredients: [], steps: [], notes: '' };
   if (!lines.length) return result;
 
@@ -60,7 +111,7 @@ export function parseRecipeText(text) {
   let stepStart = lines.findIndex(l => STEP_HEAD.test(l));
 
   // Title: first reasonable line that isn't a section header
-  const titleIdx = lines.findIndex(l => !ING_HEAD.test(l) && !STEP_HEAD.test(l) && !looksLikeIngredient(l) && l.length <= 80);
+  const titleIdx = lines.findIndex(l => !ING_HEAD.test(l) && !STEP_HEAD.test(l) && !looksLikeIngredient(l) && l.length <= 80 && !/^(https?:\/\/|www\.|@)/i.test(l));
   if (titleIdx !== -1 && (ingStart === -1 || titleIdx < ingStart) && titleIdx < 4) result.title = lines[titleIdx].replace(/[:.]$/, '');
 
   for (const l of lines.slice(0, 12)) {
