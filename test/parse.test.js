@@ -88,3 +88,11 @@ test('Social caption with emoji bullets, keycaps and hashtags', () => {
   assert.deepEqual(r.ingredients, ['200 g spaghetti', '3 cloves garlic', '4 tbsp olive oil']);
   assert.deepEqual(r.steps, ['Cook the pasta in salted water.', 'Fry the garlic in the oil until golden.', 'Mix everything together.']);
 });
+
+test('one-line caption with inline headers and a link', () => {
+  const r = parseRecipeText('Баница за 10 минути 😍 Продукти: 4 яйца, 400 г сирене, 1 чаша кисело мляко Начин на приготвяне: 1. Разбийте яйцата. 2. Добавете сиренето и млякото. #баница');
+  assert.equal(r.title, 'Баница за 10 минути 😍');
+  assert.deepEqual(r.ingredients, ['4 яйца', '400 г сирене', '1 чаша кисело мляко']);
+  assert.deepEqual(r.steps, ['Разбийте яйцата.', 'Добавете сиренето и млякото.']);
+  assert.equal(parseRecipeText('Can you believe this homemade naan costs $1.82 for the whole batch? It is soft, pillowy and made in a skillet.\nhttps://www.budgetbytes.com/naan/').title, '');
+});

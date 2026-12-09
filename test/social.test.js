@@ -65,3 +65,38 @@ test('Caption without ingredients gives a warning', async () => {
   const r = await importSocial('https://www.tiktok.com/@x/video/9', fetchPage);
   assert.match(r._warning, /doesn't seem to list the ingredients/);
 });
+
+test('YouTube bot wall: generic page is not read as the recipe', async () => {
+  const blocked = { playabilityStatus: { status: 'LOGIN_REQUIRED', reason: 'Sign in to confirm you’re not a bot' } };
+  pages['https://www.youtube.com/watch?v=botwall01'] = `<meta property="og:description" content="Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."><script>var ytInitialPlayerResponse = ${JSON.stringify(blocked)};</script>`;
+  pages['https://www.youtube.com/oembed'] = JSON.stringify({ title: 'Short ribs!', author_name: 'Chef' });
+  await assert.rejects(importSocial('https://youtu.be/botwall01', fetchPage), /did not let us read this video/);
+  delete pages['https://www.youtube.com/oembed'];
+});
+
+test('YouTube Data API key: full description from the official API', async () => {
+  pages['https://www.googleapis.com/youtube/v3/videos'] = JSON.stringify({ items: [{ snippet: { title: 'Pancakes', channelTitle: 'Chef Ana', description: 'Ingredients:\n2 eggs\n200 ml milk\n\nMethod:\n1. Whisk.\n2. Fry.' } }] });
+  const r = await importSocial('https://www.youtube.com/watch?v=apikey001', fetchPage, { youtubeKey: 'k' });
+  assert.equal(r.title, 'Pancakes');
+  assert.deepEqual(r.ingredients, ['2 eggs', '200 ml milk']);
+  assert.deepEqual(r.steps, ['Whisk.', 'Fry.']);
+  assert.match(r.notes, /Chef Ana/);
+});
+
+test('TikTok: caption without line breaks is still split into ingredients and steps', async () => {
+  pages['https://www.tiktok.com/oembed'] = JSON.stringify({ title: 'Ingredients; -3 Cups flour -1/4 cup sugar -1tsp salt -1cup warm milk -1 large egg -mix the above ingredients together and knead to create a dough. -bake at 180 degrees for 25 mins. #buns #fyp', author_name: 'Eats' });
+  const r = await importSocial('https://www.tiktok.com/@eats/video/1', fetchPage);
+  assert.deepEqual(r.ingredients, ['3 Cups flour', '1/4 cup sugar', '1tsp salt', '1cup warm milk', '1 large egg']);
+  assert.equal(r.steps.length, 2);
+  assert.equal(r._warning, '');
+});
+
+test('Facebook: full caption from the page title when the preview is cut', async () => {
+  const full = 'Ingredients:210g plain flour (1 &amp; 1/2 cups)200g granulated sugar (1 cup)2 eggs100g raspberriesStep 1:Preheat the oven to 210C and line a baking tray.Step 2:In a bowl, combine flour, sugar &amp; baking powder';
+  pages['https://www.facebook.com/page/videos/1/'] = `<title>27K views · 904 reactions | ${full} | Heaven Food</title><meta property="og:title" content="27K views · 904 reactions | Ingredients:210g | Heaven Food"><meta property="og:description" content="Ingredients:210g plain flour (1 &amp; 1/2 cups)200g granulated sugar (1 cup)2 eggs100g raspberriesStep 1:Preheat the...">`;
+  const r = await importSocial('https://www.facebook.com/page/videos/1/', fetchPage);
+  assert.deepEqual(r.ingredients, ['210g plain flour (1 & 1/2 cups)', '200g granulated sugar (1 cup)', '2 eggs', '100g raspberries']);
+  assert.equal(r.steps.length, 2);
+  assert.match(r.notes, /From Heaven Food on Facebook/);
+  assert.equal(r._warning, '');
+});

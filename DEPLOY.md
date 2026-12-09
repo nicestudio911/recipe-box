@@ -67,6 +67,21 @@ Fly.io restarts the app with the new secrets, and the email features appear.
 Each social media import then costs roughly 2–4 US cents. Without the key, social
 imports still work for captions that are written as a clear list.
 
+## Make YouTube imports reliable
+
+YouTube often answers servers with "Sign in to confirm you're not a bot" instead of
+the video page, mostly for regular videos (Shorts usually work). The app then says
+so and offers "Paste text". A free YouTube Data API key avoids this:
+
+1. https://console.cloud.google.com → pick or create a project → **APIs & Services →
+   Library** → search **YouTube Data API v3** → **Enable**.
+2. **APIs & Services → Credentials → Create credentials → API key**. Optionally
+   restrict it to the YouTube Data API v3.
+3. Fly.io dashboard → your app → **Secrets** → add `YOUTUBE_API_KEY` = the key.
+4. Optional: add it as a repository secret too, for **Actions → Try link imports**.
+
+The free quota (10,000 units a day, 1 unit per import) is far more than the app needs.
+
 ## Turn on error alerts
 
 Once emails work (see above), add one more secret in Fly.io → your app → **Secrets**:
