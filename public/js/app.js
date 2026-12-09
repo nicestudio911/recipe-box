@@ -1,4 +1,4 @@
-import { allRecipes, getRecipe, saveRecipe, saveCached, pendingCount, syncOutbox, deleteRecipe, importAll, api, currentUser, resetPassword, signUp, logIn, logOut, deleteAccount, legacyRecipes, moveLegacyRecipes } from './db.js';
+import { allRecipes, getRecipe, saveRecipe, saveCached, pendingCount, syncOutbox, deleteRecipe, importAll, api, currentUser, resetPassword, signUp, logIn, logOut, deleteAccount, legacyRecipes, moveLegacyRecipes, uploadVideo } from './db.js';
 import { parseRecipeText } from './parse-text.js';
 import { t, tn, lang, setLang } from './i18n.js';
 import { $, $$, view, esc, lines, toast, fmtMins, resizeImage, pickFiles, openSheet, download } from './ui.js';
@@ -15,6 +15,7 @@ let user = null;         // logged-in account
 let pendingSharedUrl = null;
 let emailEnabled = false; // server has an email service for verification / reset
 let aiEnabled = false;    // server has AI for imports
+let speechEnabled = false; // server can turn speech in videos into text
 let googleEnabled = false; // "Sign in with Google" is set up
 let verifyBannerClosed = false;
 let units = (() => { try { return localStorage.getItem('rb-units') || ''; } catch { return ''; } })(); // '' | 'metric' | 'us'
@@ -311,7 +312,7 @@ async function renderEdit(id) {
       <label>${t('Tags')} <span class="muted small">${t('comma separated')}</span><input name="tags" value="${esc((r.tags || []).join(', '))}" placeholder="${t('dinner, vegetarian')}"></label>
       <label>${t('Notes')}<textarea name="notes" rows="3">${esc(r.notes)}</textarea></label>
       <label>${t('Source link')}<input name="sourceUrl" type="url" value="${esc(r.sourceUrl)}" placeholder="https://"></label>
-      ${r._rawText ? `<details class="raw"><summary>${draft?._from === 'photo' ? t('Recognised text from the photo') : t('Original text from the post')}</summary><pre>${esc(r._rawText)}</pre></details>` : ''}
+      ${r._rawText ? `<details class="raw"><summary>${draft?._from === 'photo' ? t('Recognised text from the photo') : draft?._from === 'video' ? t('What is said in the video') : t('Original text from the post')}</summary><pre>${esc(r._rawText)}</pre></details>` : ''}
 
       <div class="actions sticky">
         <button type="button" class="btn" data-act="cancel">${t('Cancel')}</button>
@@ -593,6 +594,7 @@ function openAddSheet() {
     <div class="add-options">
       <button data-a="cam"><span>📷</span><b>${t('Take a photo')}</b><small>${t('Of a cookbook page or a handwritten card')}</small></button>
       <button data-a="upload"><span>🖼️</span><b>${t('Upload photos')}</b><small>${t('One or more pictures of a recipe')}</small></button>
+      ${aiEnabled ? `<button data-a="video"><span>🎬</span><b>${t('From a video')}</b><small>${t('A cooking video saved on your phone, e.g. from TikTok or Instagram')}</small></button>` : ''}
       <button data-a="url"><span>🔗</span><b>${t('From a link')}</b><small>${t('Recipe website, YouTube, TikTok, Instagram or Facebook')}</small></button>
       <button data-a="paste"><span>📋</span><b>${t('Paste text')}</b><small>${t('Copied from a message or a document')}</small></button>
       <button data-a="manual"><span>✍️</span><b>${t('Write it myself')}</b><small>${t('Start with an empty recipe')}</small></button>
@@ -601,6 +603,8 @@ function openAddSheet() {
     panel.querySelector('[data-a=cam]').onclick = async () => { close(); importFromPhotos(await pickFiles({ camera: true })); };
     panel.querySelector('[data-a=upload]').onclick = async () => { close(); importFromPhotos(await pickFiles({ multiple: true })); };
     panel.querySelector('[data-a=url]').onclick = () => { close(); openUrlSheet(); };
+    const video = panel.querySelector('[data-a=video]');
+    if (video) video.onclick = async () => { close(); importFromVideo((await pickFiles({ accept: 'video/*' }))[0]); };
     panel.querySelector('[data-a=paste]').onclick = () => { close(); openPasteSheet(); };
   });
 }
@@ -608,7 +612,7 @@ function openAddSheet() {
 function openUrlSheet(prefill = '') {
   openSheet(`
     <h2>${t('Import from a link')}</h2>
-    <p class="muted small">${aiEnabled ? t('Recipe websites, YouTube videos and Shorts, TikTok, Instagram and Facebook posts. From a post, we read the recipe from its caption and, for YouTube, from what is said in the video.') : t('Recipe websites, YouTube videos and Shorts, TikTok, Instagram and Facebook posts. From a post, we read the recipe from its caption.')}</p>
+    <p class="muted small">${aiEnabled ? t('Recipe websites, YouTube videos and Shorts, TikTok, Instagram and Facebook posts. From a post, we read the recipe from its caption and, for YouTube, from what is said in the video.') : t('Recipe websites, YouTube videos and Shorts, TikTok, Instagram and Facebook posts. From a post, we read the recipe from its caption.')}${aiEnabled ? ` ${t('If a TikTok or Instagram recipe is only spoken or shown in the video, save the video to your phone and use "From a video".')}` : ''}</p>
     <form class="stack">
       <input name="url" type="url" required placeholder="https://www.example.com/recipe" value="${esc(prefill)}" autofocus>
       <p class="error" hidden></p>
@@ -646,6 +650,37 @@ function openPasteSheet() {
       close(); location.hash = '#/new';
     };
   });
+}
+
+async function importFromVideo(file) {
+  if (!file) return;
+  if (file.size > 200 * 1024 * 1024) return toast(t('That video is too large (200 MB at most).'), 4000);
+  let cancelled = false;
+  const close = openSheet(`
+    <h2>${t('Reading the video')}</h2>
+    <div class="progress"><div class="bar"></div></div>
+    <p class="muted small status">${t('Uploading the video… {p}%', { p: 0 })}</p>
+    <button class="btn ghost" data-a="cancel">${t('Cancel')}</button>`, (panel, closeFn) => {
+    panel.querySelector('[data-a=cancel]').onclick = () => { cancelled = true; closeFn(); };
+  });
+  const panel = $('#sheet .sheet-panel');
+  const status = text => panel && (panel.querySelector('.status').textContent = text);
+  try {
+    const data = await uploadVideo(file, `/api/import/video?lang=${lang}`, p => {
+      if (p < 1) { panel.querySelector('.bar').style.width = `${Math.round(p * 100)}%`; status(t('Uploading the video… {p}%', { p: Math.round(p * 100) })); return; }
+      panel.querySelector('.bar').style.width = '100%';
+      panel.querySelector('.progress').classList.add('busy');
+      status(speechEnabled ? t('Listening to what is said and reading the text on screen… (can take up to a minute)') : t('Reading the text on screen… (can take up to a minute)'));
+    });
+    if (cancelled) return;
+    draft = { ...data, _from: 'video' };
+    close(); location.hash = '#/new';
+  } catch (e) {
+    if (cancelled) return;
+    status(e.message); panel.querySelector('.status').classList.add('error');
+    panel.querySelector('.progress').classList.remove('busy');
+    panel.querySelector('[data-a=cancel]').textContent = t('Close');
+  }
 }
 
 let tesseractLoading;
@@ -794,7 +829,7 @@ if (sharedUrl) history.replaceState(null, '', '/#/');
 
 (async () => {
   try { user = await currentUser(); } catch { user = null; }
-  try { ({ emailEnabled, aiEnabled, googleEnabled } = await api('/api/config')); } catch { /* offline */ }
+  try { ({ emailEnabled, aiEnabled, googleEnabled, speechEnabled } = await api('/api/config')); } catch { /* offline */ }
   renderChrome();
   await savePendingShare();
   await route();
