@@ -29,6 +29,12 @@ export function tn(n, one, many) {
 }
 
 const BG = {
+  'Show more': 'Покажи още',
+  '{n} pending': '{n} изчакват синхронизиране',
+  'Conflict copy': 'Копие при конфликт',
+  'Changes are still pending. Please sync before logging out.': 'Има незаписани промени. Синхронизирайте ги преди изход.',
+  'Recipe changed on another device. Reload before editing again.': 'Рецептата е променена на друго устройство. Презаредете преди следващата редакция.',
+  'Account changed. Reload and sign in again.': 'Профилът е променен. Презаредете и влезте отново.',
   // general
   'Recipe Box': 'Recipe Box',
   'Back': 'Назад',
