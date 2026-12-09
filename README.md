@@ -3,12 +3,18 @@
 A recipe app for phone and web, from one codebase (an installable web app).
 
 - **Create and save recipes**: title, photo, servings, times, ingredients, steps, tags, notes.
-- **Import from a photo**: take a picture with the camera or upload one or more photos of a cookbook page or a handwritten card. Text recognition runs on the device (English and Bulgarian), then the text is split into title, ingredients and steps for you to check.
+- **Import from a photo**: take a picture with the camera or upload one or more photos of a cookbook page or a handwritten card. With AI turned on, Claude reads the photos (handwriting too); otherwise text recognition runs on the device (English and Bulgarian). The text is then split into title, ingredients and steps for you to check.
 - **Import from a link**: paste a recipe page address. Works with most recipe sites (schema.org data), with a fallback for simpler pages. On Android you can also use Share → Recipe Box from the browser once installed.
 - **Social media posts**: YouTube (videos and Shorts), TikTok, Instagram and Facebook links. The recipe is read from the caption or video description; with AI turned on (`ANTHROPIC_API_KEY`), free-form captions are structured by Claude and YouTube subtitles are used for recipes that are only spoken. Instagram and Facebook often share only part of a caption, or nothing for private posts; the app says so and offers "Paste text".
 - **Paste text**: paste a recipe from a message or document.
-- Search, tags, favourites, ½×/2×/3× quantity scaling, tick off ingredients and steps, cooking mode (bigger text, screen stays on), share, backup and restore.
-- **Accounts**: anyone can sign up with email and password. Each person's recipes are stored on the server and show up on every device they log in on. A copy stays on the device so recipes still open offline. Recipes saved by version 1 (device only) are offered for upload at first login.
+- Search, tags, favourites, collections, ½×/2×/3× quantity scaling, tick off ingredients and steps, backup and restore.
+- **Cooking mode**: one step at a time in big text, screen stays on, kitchen timers started from times found in the steps, and US ⇄ metric unit conversion.
+- **Shopping list and weekly meal plan**, saved to the account.
+- **Share a recipe by link**: anyone with the link sees a read-only page and can save a copy to their own account. Sharing can be stopped at any time.
+- **Nutrition estimate** per serving (AI).
+- **Works offline**: recipes can be opened, added, edited and deleted without a connection; changes sync when it comes back.
+- **English and Bulgarian** interface.
+- **Accounts**: anyone can sign up with email and password, or with Google when it is set up. Each person's recipes are stored on the server and show up on every device they log in on. A copy stays on the device so recipes still open offline. Recipes saved by version 1 (device only) are offered for upload at first login.
 - Account settings: change password (logs out other devices), email confirmation status, log out, download/restore a backup, delete account (removes all their data).
 - Forgot password (reset link by email, 1 hour) and email verification after sign-up, when an email service is configured.
 
@@ -31,7 +37,11 @@ npm test           # parser and API tests
 | `TRUST_PROXY` | off | Set to `1` behind a host's https proxy (Fly.io, Render, Railway, nginx) so secure cookies and rate limits use the real client address |
 | `APP_URL` | request host | Public address used in email links, e.g. `https://recipe-box-ivan.fly.dev` |
 | `BREVO_API_KEY` or `RESEND_API_KEY`, plus `MAIL_FROM` | off | Email service for verification and password reset (see DEPLOY.md). Without them those features are hidden. |
-| `ANTHROPIC_API_KEY` | off | Turns on AI reading of social media captions and video subtitles (Claude). `ANTHROPIC_MODEL` overrides the model (default `claude-opus-5-5`). Social imports are limited to 40 per user per day. |
+| `ANTHROPIC_API_KEY` | off | Turns on AI (Claude): reading photos, social media captions and video subtitles, and nutrition estimates. `ANTHROPIC_MODEL` overrides the model (default `claude-opus-5-5`). AI imports are limited to 40 per user per day. |
+| `ALERT_EMAIL` | off | Address that gets an email when the server, an AI import or the app in a browser hits an error (needs the email service). |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | off | Turns on "Continue with Google" (see DEPLOY.md). |
+| `BUCKET_NAME` (+ the `AWS_*` values `fly storage create` sets) | off | Off-site database backups with Litestream (see DEPLOY.md). |
+| `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256` | off | Serves `/.well-known/assetlinks.json` so the Google Play app opens full screen (see APP-STORES.md). |
 | `ALLOW_LOCAL_URLS` | off | Testing only: lets link import open private network addresses |
 
 ### Deploy
@@ -53,13 +63,17 @@ Passwords are hashed with scrypt; sessions are random tokens in HttpOnly, SameSi
 
 Email links are one-time tokens stored hashed (verification 7 days, reset 1 hour); a reset ends all sessions. "Forgot password" gives the same answer whether or not the email has an account.
 
-Not yet included: a privacy policy / terms page, which a public app should have before launch.
+A privacy policy (`/privacy.html`) and terms (`/terms.html`) are included, in English and Bulgarian, and users can download all their data or delete their account in the app's settings.
 
 ## How it fits together
 
 - `server.js` + `lib/app.js`: Node server with no framework. Serves the app, the accounts and recipes API (`/api/signup`, `/api/login`, `/api/recipes`…), and `/api/import?url=…`, which fetches a recipe page server side (browsers can't because of CORS), handles old Bulgarian `windows-1251` pages, and blocks private network addresses.
 - `lib/store.js`: SQLite tables for users, sessions and recipes; password hashing; input cleaning.
 - `lib/extract.js`: turns a page into a recipe (JSON-LD → microdata → headings heuristic).
+- `lib/social.js`, `lib/ai.js`: social media imports and the Claude calls (photos, captions, nutrition).
+- `lib/mail.js`, `lib/alerts.js`, `lib/google.js`, `lib/share-page.js`: email, error alerts, Google sign-in, and the public page for shared recipes.
 - `public/js/parse-text.js`: turns OCR or pasted text into a recipe (English and Bulgarian section names and units).
+- `public/js/shopping.js`, `planner.js`, `cook.js`, `timers.js`, `units.js`, `i18n.js`: shopping list, meal plan, cooking mode, timers, unit conversion and translations.
+- `public/sw.js`: keeps the app's files for offline use (`test/offline.test.js` checks the list is complete).
 - `public/js/app.js`, `db.js`: the app UI, the API client and the offline copy.
 - Text recognition is [tesseract.js](https://github.com/naptha/tesseract.js), served from `node_modules` (no CDN).
