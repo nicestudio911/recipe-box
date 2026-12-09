@@ -8,6 +8,10 @@ on:
         description: Links to try, separated by spaces (leave empty to only check the live app)
         required: false
         default: ''
+      live:
+        description: Import through the live app (creates and then deletes a throwaway account)
+        type: boolean
+        default: false
       show_pages:
         description: Describe the raw pages the sites sent (for debugging)
         type: boolean
@@ -29,10 +33,17 @@ jobs:
       - run: npm ci
         if: inputs.urls != ''
       - name: Import
-        if: inputs.urls != ''
+        if: inputs.urls != '' && !inputs.live
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           URLS: ${{ inputs.urls }}
           SHOW_PAGES: ${{ inputs.show_pages && '1' || '' }}
         run: node --disable-warning=ExperimentalWarning scripts/try-import.mjs $URLS
+      - name: Import through the live app
+        if: inputs.urls != '' && inputs.live
+        env:
+          URLS: ${{ inputs.urls }}
+        run: |
+          APP=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
+          node scripts/try-live.mjs "https://$APP.fly.dev" $URLS
