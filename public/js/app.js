@@ -1,4 +1,4 @@
-import { allRecipes, getRecipe, saveRecipe, saveCached, pendingCount, syncOutbox, deleteRecipe, importAll, api, currentUser, resetPassword, signUp, logIn, logOut, deleteAccount, legacyRecipes, moveLegacyRecipes, uploadVideo } from './db.js';
+import { library, resolveList, allRecipes, getRecipe, saveRecipe, saveCached, pendingCount, syncOutbox, deleteRecipe, importAll, api, currentUser, resetPassword, signUp, logIn, logOut, deleteAccount, legacyRecipes, moveLegacyRecipes, uploadVideo } from './db.js';
 import { parseRecipeText } from './parse-text.js';
 import { t, tn, lang, setLang } from './i18n.js';
 import { $, $$, view, esc, lines, toast, fmtMins, resizeImage, pickFiles, openSheet, download } from './ui.js';
@@ -39,9 +39,14 @@ function scaleLine(line, f) {
 
 // ---------- views ----------
 async function renderList(loaded) {
-  const recipes = loaded ?? await allRecipes();
-  const tags = [...new Set(recipes.flatMap(r => r.tags || []))].sort();
-  const collections = [...new Set(recipes.flatMap(r => r.collections || []))].sort();
+  const book = loaded ?? await library();
+  const { recipes, metadata } = book;
+  if (listTag || listQuery) {
+    while (book.hasMore()) await book.more();
+  }
+  if (location.hash && location.hash !== '#/' && location.hash !== '#') return;
+  const tags = [...new Set(metadata.flatMap(r => r.tags || []))].sort();
+  const collections = [...new Set(metadata.flatMap(r => r.collections || []))].sort();
   const q = listQuery.toLowerCase();
   const shown = recipes.filter(r =>
     (!listTag || (listTag === '★' ? r.favorite : listTag.startsWith('c:') ? (r.collections || []).includes(listTag.slice(2)) : (r.tags || []).includes(listTag))) &&
@@ -68,15 +73,25 @@ async function renderList(loaded) {
       </div>` :
       shown.length ? `<div class="grid">${shown.slice(0, 40).map(card).join('')}</div>` : `<p class="muted center">${t('Nothing matches “{q}”.', { q: esc(listQuery) })}</p>`}`;
 
-  if (shown.length > 40) {
+  if (shown.length > 40 || book.hasMore()) {
     const more = document.createElement('button');
     more.className = 'btn';
     more.textContent = t('Show more');
     let count = 40;
-    more.onclick = () => {
-      $('.grid').insertAdjacentHTML('beforeend', shown.slice(count, count + 40).map(card).join(''));
-      count += 40;
-      if (count >= shown.length) more.remove();
+    more.onclick = async () => {
+      more.disabled = true;
+      try {
+        if (count >= shown.length && book.hasMore()) {
+          const start = recipes.length;
+          await book.more();
+          shown.push(...recipes.slice(start));
+        }
+        if (!more.isConnected) return;
+        $('.grid').insertAdjacentHTML('beforeend', shown.slice(count, count + 40).map(card).join(''));
+        count += 40;
+        if (count >= shown.length && !book.hasMore()) more.remove();
+      } catch (error) { toast(error.message); }
+      finally { more.disabled = false; }
     };
     view.append(more);
   }
@@ -86,8 +101,17 @@ async function renderList(loaded) {
     $('[data-act=close-banner]').onclick = () => { verifyBannerClosed = true; $('.banner').remove(); };
   }
   const qi = $('#q');
-  qi.oninput = () => { listQuery = qi.value; renderList(recipes).then(() => { const n = $('#q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); };
-  view.querySelectorAll('.chip').forEach(c => (c.onclick = () => { listTag = c.dataset.tag; renderList(recipes); }));
+  qi.oninput = async () => {
+    listQuery = qi.value;
+    try {
+      await renderList(book);
+      const next = $('#q');
+      if (!next) return;
+      next.focus();
+      next.setSelectionRange(next.value.length, next.value.length);
+    } catch (error) { toast(error.message); }
+  };
+  view.querySelectorAll('.chip').forEach(c => (c.onclick = () => { listTag = c.dataset.tag; renderList(book); }));
 }
 
 function card(r) {
@@ -386,8 +410,11 @@ function renderSettings() {
         <button class="btn">${t('Change password')}</button>
       </form>
 
+      <h2>${t('Trash')}</h2>
+      <p class="muted">${t('Deleted recipes can be restored for 30 days.')}</p>
+      <button class="btn" data-act="trash">${t('View deleted recipes')}</button>
       <h2>${t('Backup')}</h2>
-      <p class="muted">${t('Download all your recipes as a file, or add recipes from a backup file.')}</p>
+      <p class="muted">${t('Restore adds missing recipes and skips existing ones.')}</p>
       <div class="actions">
         <button class="btn" data-act="export">${t('Download backup')}</button>
         <button class="btn" data-act="import">${t('Restore from backup')}</button>
@@ -419,6 +446,27 @@ function renderSettings() {
       if (user.hasPassword === false) { user.hasPassword = true; renderSettings(); }
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
     btn.disabled = false;
+  };
+  $('[data-act=trash]').onclick = async () => {
+    try {
+      const { recipes } = await api('/api/trash');
+      openSheet(`<h2>${t('Trash')}</h2>
+        ${recipes.length ? recipes.map(r => `<div class="actions"><span>${esc(r.title)}</span>
+          <button class="btn small" data-restore="${esc(r.id)}">${t('Restore')}</button></div>`).join('')
+          : `<p>${t('Trash is empty')}</p>`}`, (panel, close) => {
+        for (const button of panel.querySelectorAll('[data-restore]')) {
+          button.onclick = async () => {
+            button.disabled = true;
+            try {
+              const restored = await api('/api/trash/' + button.dataset.restore + '/restore', { method: 'POST', body: {} });
+              await saveCached(restored);
+              close();
+              location.hash = '#/recipe/' + restored.id;
+            } catch (error) { button.disabled = false; toast(error.message); }
+          };
+        }
+      });
+    } catch (error) { toast(error.message); }
   };
   $('[data-act=logout]').onclick = async () => {
     try { await logOut(); user = null; location.hash = '#/'; route(); } catch (e) { toast(e.message); }
@@ -773,6 +821,23 @@ async function updateNetPill() {
 }
 window.addEventListener('online', updateNetPill);
 window.addEventListener('offline', updateNetPill);
+window.addEventListener('rb-list-conflict', async event => {
+  const key = event.detail;
+  const title = key === 'shopping' ? t('Shopping') : t('Meal plan');
+  openSheet(`<h2>${title}</h2><p>${t('This list changed on another device. Choose which version to keep.')}</p>
+    <div class="actions"><button class="btn" data-local>${t('Keep this device')}</button>
+    <button class="btn" data-server>${t('Use server version')}</button></div>`, (panel, close) => {
+    for (const button of panel.querySelectorAll('button')) {
+      button.onclick = async () => {
+        try {
+          await resolveList(key, button.hasAttribute('data-local'));
+          close();
+          if (location.hash === '#/' + key) route();
+        } catch (error) { toast(error.message); }
+      };
+    }
+  });
+});
 window.addEventListener('rb-sync-error', e => toast(e.detail, 6000));
 window.addEventListener('rb-pending', updateNetPill);
 window.addEventListener('rb-synced', async () => { if (!await pendingCount()) toast(t('Back online. Your changes are saved.')); updateNetPill(); if (!location.hash.replace(/^#\/?/, '')) route(); });

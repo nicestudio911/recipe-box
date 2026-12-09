@@ -12,10 +12,16 @@ Object.defineProperty(globalThis, 'localStorage', { value: {
   removeItem: key => storage.delete(key),
 } });
 const db = await import('../public/js/db.js');
-const server = createApp({ dataDir: ':memory:' });
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-test.after(() => server.close());
-const base = 'http://127.0.0.1:' + server.address().port;
+let server, base;
+test.beforeEach(async () => {
+  cookie = '';
+  offline = false;
+  failure = null;
+  server = createApp({ dataDir: ':memory:' });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  base = 'http://127.0.0.1:' + server.address().port;
+});
+test.afterEach(() => server.close());
 const request = globalThis.fetch;
 let cookie = '';
 let offline = false;
@@ -88,4 +94,44 @@ test('paged library omits inline photos and keeps them through editing', async (
   assert.equal(new Set(list.map(r => r.id)).size, 41);
   assert.equal(await (await fetch(list[0].image, { method: 'GET' })).text(), 'ABC');
   assert.equal((await db.saveRecipe({ ...list[0], favorite: true })).image, image);
+});
+
+test('restore skips existing recipes and does not roll back edits', async () => {
+  await db.signUp(credentials('restore@example.org'));
+  const r = await db.saveRecipe({ title: 'Old' });
+  await db.saveRecipe({ ...r, title: 'New' });
+  assert.equal(await db.importAll([r]), 0);
+  assert.equal((await db.allRecipes())[0].title, 'New');
+});
+
+test('stale shopping and meal plan updates require explicit resolution', async () => {
+  await db.signUp(credentials('lists@example.org'));
+  for (const key of ['shopping', 'plan']) {
+    const original = await db.getList(key);
+    const url = '/api/lists/' + key;
+    const remote = await db.api(url, { method: 'PUT', body: original });
+    db.saveList(key, original);
+    await db.syncLists();
+    assert.equal(await db.pendingCount(), 1);
+    assert.deepEqual(await db.api(url), remote);
+    await db.resolveList(key, false);
+    assert.equal(await db.pendingCount(), 0);
+  }
+});
+
+test('trash is private and restoring leaves old public links revoked', async () => {
+  const account = credentials('trash@example.org');
+  await db.signUp(account);
+  const r = await db.saveRecipe({ title: 'Pie' });
+  const share = '/api/recipes/' + r.id + '/share';
+  await db.api(share, { method: 'POST', body: {} });
+  await db.deleteRecipe(r.id, r.updatedAt);
+  const restore = () => db.api('/api/trash/' + r.id + '/restore', { method: 'POST', body: {} });
+  await db.signUp(credentials('stranger@example.org'));
+  assert.deepEqual((await db.api('/api/trash')).recipes, []);
+  await assert.rejects(restore(), { status: 404 });
+  await db.logIn(account);
+  assert.equal((await restore()).title, 'Pie');
+  assert.equal((await db.api(share)).url, null);
+  await assert.rejects(restore(), { status: 404 });
 });

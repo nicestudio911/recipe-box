@@ -14,6 +14,9 @@ let databaseName = DB_NAME;
 
 // Only the previously remembered owner can inherit the old, unscoped stores.
 function selectAccount(user) {
+  clearTimeout(retryTimer);
+  retryTimer = null;
+  retryDelay = 5000;
   const previous = JSON.parse(localStorage.getItem('rb-user') || 'null');
   dbPromise?.then(db => db.close()).catch(() => {});
   if (!localStorage.getItem('rb-storage-owner')) {
@@ -142,25 +145,58 @@ async function clearCache(deleting) {
 // ---------- recipes ----------
 const byUpdated = list => list.sort((a, b) => b.updatedAt - a.updatedAt);
 
-export async function allRecipes() {
+// The manifest lets returning devices download only new or changed recipes.
+export async function library() {
+  const owner = account;
+  await syncOutbox();
+  if (owner !== account) throw new ApiError('Account changed', 401);
   try {
-    await syncOutbox();
-    const recipes = [];
-    let after = '';
-    do {
-      const page = await api('/api/recipes?after=' + encodeURIComponent(after));
-      recipes.push(...page.recipes);
-      after = page.next;
-    } while (after);
-    const waiting = await tx(OUTBOX, 'readonly', s => s.getAll()); // still not sent (e.g. failed just now)
-    const list = recipes.filter(r => !waiting.some(w => w.id === r.id));
-    waiting.filter(w => w.op === 'save').forEach(w => list.push({ ...w.data, _pending: true }));
-    await tx(CACHE, 'readwrite', s => { s.clear(); list.forEach(r => s.put(r)); });
-    return byUpdated(list);
-  } catch (e) {
-    if (e.status !== 0) throw e;
-    return byUpdated(await tx(CACHE, 'readonly', s => s.getAll()));
+    const index = await api('/api/library');
+    const pending = await tx(OUTBOX, 'readonly', s => s.getAll());
+    const waiting = new Map(pending.map(item => [item.id, item]));
+    const active = index.filter(row => !waiting.has(row.id));
+    const valid = new Set(index.map(row => row.id));
+    const cached = await tx(CACHE, 'readonly', s => s.getAllKeys());
+    await tx(CACHE, 'readwrite', s => {
+      for (const id of cached) if (!valid.has(id) && !waiting.has(id)) s.delete(id);
+    });
+    const recipes = pending.filter(item => item.op === 'save').map(item => ({ ...item.data, _pending: true }));
+    const metadata = [...recipes, ...active];
+    let loading;
+    function more() {
+      loading ??= loadBatch().finally(() => { loading = null; });
+      return loading;
+    }
+    async function loadBatch() {
+      if (owner !== account) throw new ApiError('Account changed', 401);
+      const rows = active.slice(0, 40);
+      const copies = await Promise.all(rows.map(row => tx(CACHE, 'readonly', s => s.get(row.id))));
+      const missing = rows.filter((row, i) => copies[i]?.updatedAt !== row.version || copies[i]?._pending);
+      if (missing.length) {
+        const { recipes: batch } = await api('/api/recipes?ids=' + missing.map(row => row.id).join(','));
+        await tx(CACHE, 'readwrite', s => batch.forEach(r => s.put(r)));
+        const fresh = new Map(batch.map(r => [r.id, r]));
+        rows.forEach((row, i) => { if (copies[i]?.updatedAt !== row.version || copies[i]?._pending) copies[i] = fresh.get(row.id); });
+      }
+      active.splice(0, rows.length);
+      for (const recipe of copies.filter(Boolean)) {
+        if (recipe.image?.startsWith('data:')) recipe.image = `/api/recipes/${recipe.id}/image?owner=${owner}&v=${recipe.updatedAt}`;
+        recipes.push(recipe);
+      }
+    }
+    await more();
+    return { recipes, metadata, more, hasMore: () => active.length > 0 };
+  } catch (error) {
+    if (error.status !== 0) throw error;
+    const recipes = byUpdated(await tx(CACHE, 'readonly', s => s.getAll()));
+    return { recipes, metadata: recipes, hasMore: () => false };
   }
+}
+
+export async function allRecipes() {
+  const book = await library();
+  while (book.hasMore()) await book.more();
+  return book.recipes;
 }
 
 export async function getRecipe(id) {
@@ -169,13 +205,19 @@ export async function getRecipe(id) {
   if (cached) {
     try {
       const full = await api('/api/recipes/' + encodeURIComponent(id));
-      return { ...cached, image: full.image };
+      if (cached._pending) return { ...cached, image: full.image };
+      await saveCached(full);
+      return full;
     } catch (error) {
       if (error.status === 0) return cached;
       throw error;
     }
   }
-  try { return await api(`/api/recipes/${encodeURIComponent(id)}`); } catch { return null; }
+  try {
+    const recipe = await api('/api/recipes/' + encodeURIComponent(id));
+    await saveCached(recipe);
+    return recipe;
+  } catch { return null; }
 }
 
 export async function saveRecipe(r) {
@@ -189,7 +231,7 @@ export async function saveRecipe(r) {
     if (queued) return queueSave(data);
     saved = await api(`/api/recipes/${encodeURIComponent(data.id)}`, { method: 'PUT', body: data });
   } catch (e) {
-    if (e.status !== 0 || owner !== account) throw e;
+    if (!retryable(e) || owner !== account) throw e;
     return queueSave(data);
   }
   await saveCached(saved);
@@ -202,6 +244,7 @@ async function queueSave(data) {
   await tx(OUTBOX, 'readwrite', s => s.put({ id: saved.id, op: 'save', data: saved, at: now }));
   const pending = { ...saved, _pending: true };
   await saveCached(pending);
+  scheduleRetry();
   notifyPending();
   return pending;
 }
@@ -213,8 +256,9 @@ export async function deleteRecipe(id, version) {
     await api(`/api/recipes/${encodeURIComponent(id)}?version=${version}`, { method: 'DELETE' });
     await tx(OUTBOX, 'readwrite', s => s.delete(id));
   } catch (e) {
-    if (e.status !== 0) throw e;
+    if (!retryable(e)) throw e;
     await tx(OUTBOX, 'readwrite', s => s.put({ id, version, op: 'delete', at: Date.now() }));
+    scheduleRetry();
     notifyPending();
   }
   await tx(CACHE, 'readwrite', s => s.delete(id));
@@ -245,6 +289,7 @@ export function syncOutbox() {
             await tx(CACHE, 'readwrite', s => s.put(saved));
           }
         } catch (e) {
+          if (retryable(e)) scheduleRetry();
           if (e.status === 0 || e.status === 401 || e.status === 429) break; // try again later
           window.dispatchEvent(new CustomEvent('rb-sync-error', { detail: e.message }));
           if (e.status !== 409 || item.conflictCopy) continue;
@@ -296,10 +341,10 @@ export async function importAll(list, onProgress) {
   for (const r of list) {
     if (!r || !r.title) continue;
     const id = /^[\w-]{1,64}$/.test(r.id || '') ? r.id : crypto.randomUUID();
-    let updatedAt = null;
-    try { updatedAt = (await api('/api/recipes/' + id)).updatedAt; }
+    if (await tx(OUTBOX, 'readonly', s => s.get(id))) continue;
+    try { await api('/api/recipes/' + id); continue; }
     catch (e) { if (e.status !== 404) throw e; }
-    await saveRecipe({ ...r, id, updatedAt });
+    await saveRecipe({ ...r, id, updatedAt: null });
     onProgress?.(++n);
   }
   return n;
@@ -322,16 +367,68 @@ const EMPTY = { shopping: () => ({ items: [] }), plan: () => ({ days: {} }) };
 const readLocal = key => { try { return JSON.parse(localStorage.getItem(listPrefix + key)); } catch { return null; } };
 const writeLocal = (key, v) => localStorage.setItem(listPrefix + key, JSON.stringify(v));
 const pushTimers = {};
+const inFlight = new Map();
+let retryTimer;
+let retryDelay = 5000;
 
-async function pushList(key) {
+function retryable(error) {
+  return error.status === 0 || error.status === 429 || error.status >= 500;
+}
+
+function scheduleRetry() {
+  if (retryTimer || !account) return;
+  retryTimer = setTimeout(async () => {
+    retryTimer = null;
+    retryDelay = Math.min(120000, retryDelay * 2);
+    await Promise.all([syncOutbox(), syncLists()]);
+    if (!await pendingCount()) retryDelay = 5000;
+  }, retryDelay);
+  retryTimer.unref?.();
+}
+
+function pushList(key) {
+  const id = listPrefix + key;
+  if (!inFlight.has(id)) {
+    const work = sendList(key).finally(() => inFlight.delete(id));
+    inFlight.set(id, work);
+  }
+  return inFlight.get(id);
+}
+
+async function sendList(key) {
   const local = readLocal(key);
   if (!account || !local?.dirty) return local?.data;
   const sent = JSON.stringify(local.data);
-  const saved = await api(`/api/lists/${key}`, { method: 'PUT', body: local.data });
-  // Only mark as synced if nothing changed on the device while we were sending
-  if (JSON.stringify(readLocal(key)?.data) === sent) writeLocal(key, { data: saved });
+  let saved;
+  try {
+    saved = await api('/api/lists/' + key, { method: 'PUT', body: local.data });
+  } catch (error) {
+    if (error.status === 409) {
+      const latest = readLocal(key);
+      if (latest?.dirty) writeLocal(key, { ...latest, conflict: true });
+      window.dispatchEvent(new CustomEvent('rb-list-conflict', { detail: key }));
+    } else if (retryable(error)) scheduleRetry();
+    throw error;
+  }
+  const current = readLocal(key);
+  if (JSON.stringify(current?.data) === sent) writeLocal(key, { data: saved });
+  else if (current?.dirty) {
+    writeLocal(key, { dirty: true, data: { ...current.data, updatedAt: saved.updatedAt } });
+    scheduleRetry();
+  }
   notifyPending();
-  return saved;
+  return readLocal(key)?.data;
+}
+
+export async function resolveList(key, keepLocal) {
+  const remote = await api('/api/lists/' + key);
+  const local = readLocal(key);
+  if (!local?.conflict) return;
+  if (keepLocal) {
+    writeLocal(key, { dirty: true, data: { ...local.data, updatedAt: remote.updatedAt } });
+    await pushList(key);
+  } else writeLocal(key, { data: remote });
+  notifyPending();
 }
 
 export async function getList(key) {
@@ -348,7 +445,8 @@ export async function getList(key) {
 }
 
 export function saveList(key, data) {
-  writeLocal(key, { data, dirty: true });
+  const previous = readLocal(key);
+  writeLocal(key, { data: { ...data, updatedAt: previous?.data.updatedAt ?? data.updatedAt ?? 0 }, dirty: true, conflict: previous?.conflict });
   notifyPending();
   clearTimeout(pushTimers[key]);
   pushTimers[key] = setTimeout(() => pushList(key).catch(() => {}), 600);
