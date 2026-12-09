@@ -40,6 +40,7 @@ npm test           # parser and API tests
 | `ANTHROPIC_API_KEY` | off | Turns on AI (Claude): reading photos, social media captions and video subtitles, and nutrition estimates. `ANTHROPIC_MODEL` overrides the model (default `claude-opus-5-5`). AI imports are limited to 40 per user per day. |
 | `ALERT_EMAIL` | off | Address that gets an email when the server, an AI import or the app in a browser hits an error (needs the email service). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | off | Turns on "Continue with Google" (see DEPLOY.md). |
+| `YOUTUBE_API_KEY` | off | Reads YouTube descriptions through the official YouTube Data API. Without it the app reads the video page, which YouTube often blocks for servers on regular (non-Shorts) videos (see DEPLOY.md). |
 | `BUCKET_NAME` (+ the `AWS_*` values `fly storage create` sets) | off | Off-site database backups with Litestream (see DEPLOY.md). |
 | `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256` | off | Serves `/.well-known/assetlinks.json` so the Google Play app opens full screen (see APP-STORES.md). |
 | `ALLOW_LOCAL_URLS` | off | Testing only: lets link import open private network addresses |

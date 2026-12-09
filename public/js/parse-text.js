@@ -1,15 +1,15 @@
 // Turns free text (from a photo via OCR, or pasted) into a structured recipe.
 // Works for English and Bulgarian recipes.
 
-const ING_HEAD = /^\s*(ingredients?|you(?:'|’)?ll need|съставки|продукти|необходими продукти|необходими съставки)\s*[:.\-]?\s*$/i;
-const STEP_HEAD = /^\s*(instructions?|directions?|method|preparation|steps|how to make(?: it)?|начин на приготвяне|приготвяне|приготвяне на|начин)\s*[:.\-]?\s*$/i;
+const ING_HEAD = /^\s*(ingredients?|you(?:'|’)?ll need|съставки|продукти|необходими продукти|необходими съставки)\s*[:.;\-]*\s*$/i;
+const STEP_HEAD = /^\s*(instructions?|directions?|method|preparation|steps|how to make(?: it)?|начин на приготвяне|приготвяне|приготвяне на|начин)\s*[:.;\-]*\s*$/i;
 const SERV = /(?:serves|servings|yield|makes|порции|порция|за)\s*[:\-]?\s*(\d+(?:\s*[-–]\s*\d+)?)/i;
 const TIME = /(\d+)\s*(min|minutes|мин|минути|h|hr|hours|час|часа)/i;
 
 const UNIT = '(?:g|gr|kg|ml|l|dl|tsp|tbsp|tbs|cup|cups|oz|lb|lbs|pinch|clove|cloves|can|pcs?|pieces?|г|гр|кг|мл|л|дл|ч\\.?\\s?л\\.?|с\\.?\\s?л\\.?|к\\.?\\s?л\\.?|ч\\.?\\s?ч\\.?|чаша|чаши|бр\\.?|щипка|скилидка|скилидки|глава|връзка|пакет|пакетче|кутия|супена|чаена)';
 const QTY_START = new RegExp(`^\\s*([•\\-–*·o]\\s*)?(\\d+([.,/]\\d+)?|[½¼¾⅓⅔⅛]|one|two|three|a few|една|един|две|два|три|няколко)\\s*(${UNIT}\\b)?`, 'i');
 const BULLET = /^\s*[•\-–*·]\s+/;
-const STEP_NUM = /^\s*(?:step\s*)?(\d{1,2})\s*[.)]\s+|^\s*(?:стъпка\s*)(\d{1,2})[.:]?\s*/i;
+const STEP_NUM = /^\s*(?:step\s*)?(\d{1,2})\s*(?:[.)]|-(?=\s*\p{L}))\s+|^\s*(?:стъпка\s*)(\d{1,2})[.:]?\s*/iu;
 
 const KEYCAP = /^\s*(\d)\uFE0F?\u20E3\s*/u;                      // 1️⃣ 2️⃣ ...
 const LEAD_EMOJI = /^\s*(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}\uFE0F\u200D])+\s*/u;
@@ -66,7 +66,7 @@ export function unflatten(text) {
     const hasIngHead = new RegExp(`${ING_WORDS}\\s*[:;]`, 'iu').test(line);
     let s = line
       // "Ingredients:" / "Продукти:" / "Ingredients :-" anywhere in the line
-      .replace(new RegExp(`(^|[^\\p{L}])(${ING_WORDS})\\s*[:;]+\\s*-?\\s*`, 'giu'), '$1\n$2\n')
+      .replace(new RegExp(`(^|[^\\p{L}])(?:recipe\\s+|рецепта\\s+)?(${ING_WORDS})\\s*[:;]+\\s*-?\\s*`, 'giu'), '$1\n$2\n')
       // "Method:" anywhere; a capitalised "Instructions" without colon when the text has an ingredients header
       .replace(new RegExp(`(^|[^\\p{L}])(${STEP_WORDS})\\s*[:;]+\\s*-?\\s*`, 'giu'), '$1\n$2\n')
       .replace(hasIngHead ? /(\s)(Instructions|Directions|Method|Preparation|Steps|Начин на приготвяне)(?=\s+[-–•\d\p{Lu}])\s*/gu : /$^/, '$1\n$2\n')
@@ -87,7 +87,8 @@ export function unflatten(text) {
       if (section !== 'ing') { out.push(part); continue; }
       const items = part
         .replace(new RegExp(`([\\p{L})])(?=${AMOUNT}\\s?${SPLIT_UNIT}(?![\\p{L}]))`, 'gu'), '$1\n')            // glued: "powder110g"
-        .replace(new RegExp(`([\\p{L})])(?<!(?:^|\\s)(?:or|и|или|to|до))\\s+(?=${AMOUNT}\\s?${SPLIT_UNIT}(?![\\p{L}]))`, 'giu'), '$1\n') // "honey 1 tsp"
+        .replace(new RegExp(`(^|\\s)?([\\p{L}]+|\\))\\s+(?=${AMOUNT}\\s?${SPLIT_UNIT}(?![\\p{L}]))`, 'giu'),   // "honey 1 tsp", not "1 kg or 8 cups"
+          (all, sp, word) => /^(or|и|или|to|до)$/i.test(word) ? all : `${sp || ''}${word}\n`)
         .replace(new RegExp(`\\s*[,;]\\s*(?=${AMOUNT}\\s)`, 'gu'), '\n')                                       // "4 яйца, 400 г сирене"
         .replace(/\)(?=\s*(?:\d|\p{Lu}))/gu, ')\n')                                                     // "(1 cup)2 eggs"
         .split('\n');
@@ -103,7 +104,7 @@ export function unflatten(text) {
 }
 
 export function parseRecipeText(text) {
-  const lines = unflatten(text).split(/\r?\n/).map(tidy).filter(l => l && !/^[\W\d_]{1,3}$/.test(l));
+  const lines = unflatten(text).split(/\r?\n/).map(tidy).filter(l => l && !/^[\W\d_]{1,3}$/.test(l) && /[\p{L}\p{N}]/u.test(l));
   const result = { title: '', servings: '', totalTime: null, ingredients: [], steps: [], notes: '' };
   if (!lines.length) return result;
 
