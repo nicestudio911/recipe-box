@@ -594,7 +594,7 @@ function openAddSheet() {
     <div class="add-options">
       <button data-a="cam"><span>📷</span><b>${t('Take a photo')}</b><small>${t('Of a cookbook page or a handwritten card')}</small></button>
       <button data-a="upload"><span>🖼️</span><b>${t('Upload photos')}</b><small>${t('One or more pictures of a recipe')}</small></button>
-      ${aiEnabled ? `<button data-a="video"><span>🎬</span><b>${t('From a video')}</b><small>${t('A cooking video saved on your phone, e.g. from TikTok or Instagram')}</small></button>` : ''}
+      ${aiEnabled ? `<button data-a="video"><span>🎬</span><b>${t('From a video')}</b><small>${t('A recipe video saved on your phone, e.g. from TikTok or Instagram. We read the text shown on screen.')}</small></button>` : ''}
       <button data-a="url"><span>🔗</span><b>${t('From a link')}</b><small>${t('Recipe website, YouTube, TikTok, Instagram or Facebook')}</small></button>
       <button data-a="paste"><span>📋</span><b>${t('Paste text')}</b><small>${t('Copied from a message or a document')}</small></button>
       <button data-a="manual"><span>✍️</span><b>${t('Write it myself')}</b><small>${t('Start with an empty recipe')}</small></button>

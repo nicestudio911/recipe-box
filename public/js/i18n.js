@@ -346,7 +346,7 @@ const BG = {
   'Not found': 'Не е намерено',
   'Server error': 'Грешка в сървъра',
   'From a video': 'От видео',
-  'A cooking video saved on your phone, e.g. from TikTok or Instagram': 'Видео с рецепта, запазено на телефона, напр. от TikTok или Instagram',
+  'A recipe video saved on your phone, e.g. from TikTok or Instagram. We read the text shown on screen.': 'Видео с рецепта, запазено на телефона, напр. от TikTok или Instagram. Четем текста, показан на екрана.',
   'That video is too large (200 MB at most).': 'Видеото е твърде голямо (най-много 200 MB).',
   'Reading the video': 'Четене на видеото',
   'Uploading the video… {p}%': 'Качване на видеото… {p}%',

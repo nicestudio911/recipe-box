@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../lib/app.js';
-import { splitVideo, importVideo, createTranscriber } from '../lib/video.js';
+import { splitVideo, importVideo, createTranscriber, pickEvenly } from '../lib/video.js';
 
 let hasFfmpeg = true;
 try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); } catch { hasFfmpeg = false; }
@@ -25,11 +25,27 @@ test('splitVideo pulls out the sound and spread-out frames', { skip: !hasFfmpeg 
   const { audio, frames, duration } = await splitVideo(makeVideo());
   assert.ok(Math.abs(duration - 8) < 0.5);
   assert.ok(audio.length > 2000, 'mp3 of the sound');
-  assert.equal(frames.length, 4, 'at least 4 frames');
+  assert.equal(frames.length, 16, 'the test pattern changes all the time: 2 frames a second are kept');
   assert.equal(frames[0].mediaType, 'image/jpeg');
   const silent = await splitVideo(makeVideo({ sound: false }));
   assert.equal(silent.audio, null);
   assert.ok(silent.frames.length);
+});
+
+test('every text card in a video is kept, even ones shown for 1.5 seconds', { skip: !hasFfmpeg && 'ffmpeg not installed' }, async t => {
+  const file = join(mkdtempSync(join(tmpdir(), 'rb-test-')), 'cards.mp4');
+  try {
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=white:s=720x1280:d=12:r=30',
+      '-vf', "drawtext=text='CARD %{eif\\:floor(t/1.5)\\:d}':fontsize=90:x=100:y=600:fontcolor=black", '-pix_fmt', 'yuv420p', '-y', file]);
+  } catch { return t.skip('ffmpeg has no drawtext'); }
+  const { frames, audio } = await splitVideo(file);
+  assert.equal(audio, null);
+  assert.equal(frames.length, 8, 'one frame per card, repeats dropped');
+});
+
+test('pickEvenly spreads picks over the list', () => {
+  assert.deepEqual(pickEvenly([1, 2, 3], 5), [1, 2, 3]);
+  assert.deepEqual(pickEvenly([...Array(10).keys()], 4), [0, 3, 6, 9]);
 });
 
 test('importVideo combines speech and on-screen text', async () => {
@@ -49,13 +65,13 @@ test('importVideo combines speech and on-screen text', async () => {
   assert.equal(r._ai, undefined);
 });
 
-test('importVideo without speech-to-text reads only the screen and says so', async () => {
+test('importVideo without speech-to-text reads only the screen', async () => {
   const r = await importVideo(import.meta.filename, {
     split: async () => ({ audio: Buffer.from('mp3'), frames: [{ mediaType: 'image/jpeg', data: 'F1' }] }),
     transcribe: null, lang: 'bg',
-    structure: async args => { assert.equal(args.transcript, ''); return { ...recipe }; },
+    structure: async args => { assert.equal(args.transcript, ''); assert.equal(args.frames.length, 1); return { ...recipe }; },
   });
-  assert.match(r._warning, /говор/);
+  assert.equal(r._warning, '');
   await assert.rejects(importVideo(import.meta.filename, {
     split: async () => ({ audio: null, frames: [{ mediaType: 'image/jpeg', data: 'F1' }] }),
     structure: async () => ({ ...recipe, ingredients: [], steps: [] }),
@@ -96,5 +112,5 @@ test('POST /api/import/video uploads a real video and returns a recipe', { skip:
   assert.equal(data._rawText, 'три яйца');
   assert.match(data.image, /^data:image\/jpeg;base64,/);
   assert.equal(calls.at(-1).transcript, 'три яйца');
-  assert.equal(calls.at(-1).frames.length, 4);
+  assert.equal(calls.at(-1).frames.length, 16);
 });
