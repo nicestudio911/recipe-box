@@ -31,7 +31,7 @@ test('dictate a recipe: record, the server transcribes it, review and save', asy
   });
   try {
     await signUp(page, base);
-    await page.locator('#fab').click();
+    await page.locator('#tabs .tab-add').click();
     await page.locator('[data-a=voice]').click();
     await page.locator('[data-speech=bg]').click();
     await page.locator('[data-a=mic]').click();
@@ -68,7 +68,7 @@ test('dictate a recipe with the browser\'s own speech recognition when the serve
   });
   try {
     await signUp(page, base);
-    await page.locator('#fab').click();
+    await page.locator('#tabs .tab-add').click();
     await page.locator('[data-a=voice]').click();
     await page.locator('[data-a=mic]').click();
     await expect(page.locator('.voice-text')).toHaveValue('Палачинки с две яйца и мляко разбивам и пека в тиган');

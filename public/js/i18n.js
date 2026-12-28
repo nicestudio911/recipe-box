@@ -75,6 +75,7 @@ const BG = {
   'No recipes yet': 'Още няма рецепти',
   'Add your first one. Write it yourself, snap a photo of a cookbook page, or paste a link.': 'Добавете първата си рецепта. Напишете я сами, снимайте страница от готварска книга или поставете връзка.',
   'Add a recipe': 'Добави рецепта',
+  'Add new': 'Добави нова',
   'Nothing matches “{q}”.': 'Няма резултати за „{q}“.',
   '📧 Please confirm your email. We sent a link to <b>{email}</b>.': '📧 Моля, потвърдете имейла си. Изпратихме връзка до <b>{email}</b>.',
   'Send again': 'Изпрати отново',
