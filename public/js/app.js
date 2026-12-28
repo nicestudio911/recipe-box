@@ -215,7 +215,14 @@ async function renderRecipe(id) {
   draw();
 }
 
-// Nutrition per serving (estimated by AI from the ingredients)
+// Nutrition values: given by the recipe's source (source 'recipe'), or estimated by AI from the ingredients
+const NUTRITION_BASIS = { serving: 'per serving', '100g': 'per 100 g', recipe: 'for the whole recipe' };
+function nutritionSummary({ basis, perServing: p }) {
+  const part = (label, v, unit) => (v == null ? '' : `${label ? `${label} ` : ''}${String(v).replace('.', lang === 'bg' ? ',' : '.')} ${unit}`);
+  return `${t(NUTRITION_BASIS[basis] || 'per serving')}: ` + [part('', p.kcal, 'kcal'), part(t('Protein'), p.protein_g, t('g')), part(t('Carbohydrates'), p.carbs_g, t('g')),
+    part(t('of which sugars'), p.sugar_g, t('g')), part(t('Fat'), p.fat_g, t('g')), part(t('of which saturates'), p.saturated_fat_g, t('g')),
+    part(t('Fibre'), p.fiber_g, t('g')), part(t('Salt'), p.salt_g, t('g'))].filter(Boolean).join(', ');
+}
 function nutritionHtml(r) {
   const n = r.nutrition;
   const hasIng = (r.ingredients || []).some(l => !l.startsWith('## '));
@@ -225,10 +232,11 @@ function nutritionHtml(r) {
       <button class="btn small" data-action="nutrition">✨ ${t('Estimate with AI')}</button>
     </section>` : '';
   const p = n.perServing;
-  const row = (label, v, unit, sub = false) => `<tr class="${sub ? 'sub' : ''}"><td>${label}</td><td>${String(v).replace('.', lang === 'bg' ? ',' : '.')} ${unit}</td></tr>`;
+  const fromSource = n.source === 'recipe';
+  const row = (label, v, unit, sub = false) => v == null ? '' : `<tr class="${sub ? 'sub' : ''}"><td>${label}</td><td>${String(v).replace('.', lang === 'bg' ? ',' : '.')} ${unit}</td></tr>`;
   return `<section class="nutrition">
-    <h2>${t('Nutrition')} <span class="muted small">${t('per serving')}</span></h2>
-    <div class="kcal"><b>${p.kcal}</b> kcal</div>
+    <h2>${t('Nutrition')} <span class="muted small">${t(NUTRITION_BASIS[n.basis] || 'per serving')}</span></h2>
+    ${p.kcal == null ? '' : `<div class="kcal"><b>${p.kcal}</b> kcal</div>`}
     <table>
       ${row(t('Protein'), p.protein_g, t('g'))}
       ${row(t('Carbohydrates'), p.carbs_g, t('g'))}
@@ -238,8 +246,8 @@ function nutritionHtml(r) {
       ${row(t('Fibre'), p.fiber_g, t('g'))}
       ${row(t('Salt'), p.salt_g, t('g'))}
     </table>
-    <p class="muted small">${t('AI estimate for {n} servings, accuracy: {c}.', { n: String(n.servings).replace('.', lang === 'bg' ? ',' : '.'), c: t(n.confidence) })} ${esc(n.note)}
-      ${aiEnabled ? `<button class="link" data-action="nutrition">${t('Recalculate')}</button>` : ''}</p>
+    <p class="muted small">${fromSource ? t('Values given in the recipe itself.') : `${t('AI estimate for {n} servings, accuracy: {c}.', { n: String(n.servings).replace('.', lang === 'bg' ? ',' : '.'), c: t(n.confidence) })} ${esc(n.note)}
+      ${aiEnabled ? `<button class="link" data-action="nutrition">${t('Recalculate')}</button>` : ''}`}</p>
   </section>`;
 }
 
@@ -335,6 +343,7 @@ async function renderEdit(id) {
         <textarea name="steps" rows="8" placeholder="${esc(t('Mix the flour and salt.\nAdd the eggs...')).replace(/\n/g, '&#10;')}">${esc((r.steps || []).join('\n'))}</textarea></label>
       <label>${t('Tags')} <span class="muted small">${t('comma separated')}</span><input name="tags" value="${esc((r.tags || []).join(', '))}" placeholder="${t('dinner, vegetarian')}"></label>
       <label>${t('Notes')}<textarea name="notes" rows="3">${esc(r.notes)}</textarea></label>
+      ${r.nutrition?.source === 'recipe' ? `<label class="check"><input type="checkbox" name="keepNutrition" checked><span>${t('Save the nutrition values from the source')}<small class="muted">${esc(nutritionSummary(r.nutrition))}</small></span></label>` : ''}
       <label>${t('Source link')}<input name="sourceUrl" type="url" value="${esc(r.sourceUrl)}" placeholder="https://"></label>
       ${r._rawText ? `<details class="raw"><summary>${draft?._from === 'photo' ? t('Recognised text from the photo') : draft?._from === 'video' ? t('What is said in the video') : draft?._from === 'voice' ? t('What you said') : t('Original text from the post')}</summary><pre>${esc(r._rawText)}</pre></details>` : ''}
 
@@ -373,7 +382,8 @@ async function renderEdit(id) {
       ingredients: lines(d.ingredients), steps: lines(d.steps),
       tags: d.tags.split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
       notes: d.notes.trim(), sourceUrl: d.sourceUrl.trim(),
-      nutrition: existing && lines(d.ingredients).join('\n') === (existing.ingredients || []).join('\n') && d.servings.trim() === (existing.servings || '') ? existing.nutrition : null,
+      nutrition: r.nutrition?.source === 'recipe' ? (d.keepNutrition ? r.nutrition : null)
+        : existing && lines(d.ingredients).join('\n') === (existing.ingredients || []).join('\n') && d.servings.trim() === (existing.servings || '') ? existing.nutrition : null,
       });
     } catch (ex) {
       btn.disabled = false; btn.textContent = t('Save recipe');
@@ -928,6 +938,22 @@ async function importFromPhotos(files) {
   const panel = $('#sheet .sheet-panel');
   const status = text => panel && (panel.querySelector('.status').textContent = text);
   const bar = p => panel && (panel.querySelector('.bar').style.width = `${Math.round(p * 100)}%`);
+  const askAfterAiFailure = e => new Promise(resolve => {
+    panel.querySelector('.progress').hidden = true;
+    status(e.status === 429 ? e.message : t('AI reading is not working right now, so the photo was not read. Try again in a little while.'));
+    panel.querySelector('.status').classList.add('error');
+    const choices = document.createElement('div');
+    choices.className = 'stack ai-failed';
+    choices.innerHTML = `<button class="btn primary" data-a="retry">${t('Try again')}</button>
+      <button class="btn" data-a="device">${t('Read on this device (less accurate)')}</button>`;
+    panel.querySelector('.status').after(choices);
+    for (const b of choices.children) b.onclick = () => {
+      choices.remove();
+      panel.querySelector('.progress').hidden = false;
+      panel.querySelector('.status').classList.remove('error');
+      resolve(b.dataset.a);
+    };
+  });
 
   try {
     const images = await Promise.all(files.map(f => resizeImage(f, 2200, 0.9)));
@@ -946,8 +972,11 @@ async function importFromPhotos(files) {
       } catch (e) {
         if (cancelled) return;
         if (e.status === 422) throw e; // the AI looked and found no recipe: on-device reading won't do better
-        toast(t('AI reading did not work, reading on this device instead.'), 3500);
+        // On-device reading is much weaker (it mixes up columns and Bulgarian letters), so the user chooses it knowingly
         panel.querySelector('.progress').classList.remove('busy');
+        const choice = await askAfterAiFailure(e);
+        if (cancelled) return;
+        if (choice === 'retry') { close(); return importFromPhotos(files); }
       }
     }
     status(t('Loading text recognition (first time takes a little longer)…'));

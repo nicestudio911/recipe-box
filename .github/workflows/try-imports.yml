@@ -12,6 +12,10 @@ on:
         description: Import through the live app (creates and then deletes a throwaway account)
         type: boolean
         default: false
+      photos:
+        description: Send the Bulgarian test photos through the live app (throwaway account)
+        type: boolean
+        default: false
       show_pages:
         description: Describe the raw pages the sites sent (for debugging)
         type: boolean
@@ -22,6 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: superfly/flyctl-actions/setup-flyctl@1.5
+        if: inputs.photos
       - name: Live app settings
         run: |
           APP=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
@@ -47,3 +53,18 @@ jobs:
         run: |
           APP=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
           node scripts/try-live.mjs "https://$APP.fly.dev" $URLS
+      - name: Read the test photos through the live app
+        if: inputs.photos
+        run: |
+          APP=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
+          node scripts/try-live.mjs "https://$APP.fly.dev" e2e/fixtures/photos/*.jpg
+      # These logs are public, so print only the AI service's own error text and nothing else from the server log
+      - name: Why AI reading failed
+        if: always() && inputs.photos
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          APP=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
+          flyctl logs --app "$APP" --no-tail 2>/dev/null \
+            | grep -oE '\[AI photo\] [0-9]{3} .*"message":"[^"]{0,300}' \
+            | sed -E 's/\{.*"message":"//' | sort | uniq -c || echo 'No AI errors in the recent log'
