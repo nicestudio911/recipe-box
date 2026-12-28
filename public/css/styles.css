@@ -166,25 +166,24 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent-ink);
 .lang-pick button { padding: 8px 16px; }
 .legal-links { margin-top: 24px; }
 
-/* add buttons: dark plus on yellow, readable label in the bottom bar */
+/* add button: dark plus on yellow */
 #fab { color: var(--on-accent); box-shadow: 0 6px 20px rgba(90, 70, 0, .3); }
-#tabs button.tab-add { color: var(--accent-ink); }
 
-/* bottom tabs */
-#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; justify-content: center; gap: 4px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--line);
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
-#tabs a { flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 0; border-radius: 12px;
-  text-decoration: none; color: var(--muted); font-size: .75rem; }
-#tabs a span { font-size: 1.3rem; line-height: 1.2; filter: grayscale(1); opacity: .7; }
-#tabs a b { font-weight: 600; }
+/* bottom tabs: a floating, see-through pill */
+#tabs { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 6; width: min(100% - 24px, 440px);
+  display: flex; justify-content: center; gap: 4px; padding: 6px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--surface) 70%, transparent);
+  background: color-mix(in srgb, var(--surface) 70%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+  box-shadow: 0 0 0 1px rgba(60, 50, 0, .08), 0 6px 24px rgba(60, 50, 0, .18); }
+#tabs a, #tabs button { flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0; border: 0; border-radius: 999px;
+  background: none; text-decoration: none; color: var(--text); font: inherit; font-size: .8rem; cursor: pointer; }
+#tabs b { font-weight: 600; }
+/* thick rounded outlines; the open tab is filled in, with its details cut out in the colour behind it */
+.tab-icon { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 #tabs a.on { color: var(--accent-ink); background: var(--accent-soft); }
-#tabs a.on span { filter: none; opacity: 1; }
-#tabs .tab-add { flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 0; border: 0; border-radius: 12px;
-  background: none; color: var(--accent); font: inherit; font-size: .75rem; cursor: pointer; }
-#tabs .tab-add span { display: grid; place-items: center; width: 44px; height: 1.56rem; border-radius: 999px; background: var(--accent); color: var(--on-accent, #fff); font-size: 1.3rem; line-height: 1; }
-#tabs .tab-add b { font-weight: 600; }
-body.has-tabs .actions.sticky { bottom: calc(64px + env(safe-area-inset-bottom)); }
+#tabs a.on .body { fill: currentColor; }
+#tabs a.on .detail { stroke: var(--accent-soft); }
+body.has-tabs { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+body.has-tabs .actions.sticky { bottom: calc(88px + env(safe-area-inset-bottom)); }
 body.cooking #tabs { display: none; }
 
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -235,7 +234,7 @@ select.units { border: 1px solid var(--line); background: var(--surface); color:
 .timer-chip { border: 0; background: var(--accent-soft); color: var(--accent-ink); font: inherit; font-weight: 600; border-radius: 999px; padding: 0 8px; cursor: pointer; white-space: nowrap; }
 #timers { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 8; display: grid; gap: 6px;
   width: min(420px, calc(100% - 24px)); }
-body.has-tabs #timers { bottom: calc(80px + env(safe-area-inset-bottom)); }
+body.has-tabs #timers { bottom: calc(96px + env(safe-area-inset-bottom)); }
 .timer { display: flex; align-items: center; gap: 10px; background: var(--text); color: var(--bg); border-radius: 14px; padding: 8px 8px 8px 14px; box-shadow: var(--shadow); }
 .timer-time { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.15rem; }
 .timer-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; font-size: .9rem; }
