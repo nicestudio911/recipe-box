@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Recipe Box</title>
   <meta name="description" content="Your recipes on phone and web. Write them, snap a photo, or import from a link.">
-  <meta name="theme-color" content="#c2532d">
+  <meta name="theme-color" content="#ffcb05" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#181710" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -23,7 +23,7 @@
   <main id="view"></main>
   <nav id="tabs" hidden>
     <a href="#/" data-tab=""><span>📖</span><b>Recipes</b></a>
-    <a href="#/plan" data-tab="plan"><span>📅</span><b>Meal plan</b></a>
+    <a href="#/plan" data-tab="plan" hidden><span>📅</span><b>Meal plan</b></a>
     <a href="#/shopping" data-tab="shopping"><span>🛒</span><b>Shopping</b></a>
   </nav>
   <button id="fab" aria-label="Add a recipe">+</button>
