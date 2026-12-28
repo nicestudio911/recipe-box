@@ -23,7 +23,7 @@ test('import a recipe from a video file and save it', async ({ page }) => {
   await page.locator('.auth form button').click();
   await expect(page.locator('#q')).toBeVisible();
 
-  await page.locator('#fab').click();
+  await page.locator('#tabs .tab-add').click();
   const chooser = page.waitForEvent('filechooser');
   await page.locator('[data-a=video]').click();
   await (await chooser).setFiles(VIDEO);

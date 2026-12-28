@@ -505,7 +505,7 @@ const LOGIN_ERRORS = {
 };
 function renderAuth(mode = 'login', error = '') {
   const signup = mode === 'signup';
-  $('#fab').hidden = true; $('#back').hidden = true; $('#settings-link').hidden = true;
+  $('#back').hidden = true; $('#settings-link').hidden = true;
   view.innerHTML = `
     <div class="auth">
       <div class="auth-hero">
@@ -555,7 +555,7 @@ async function resendVerification(btn) {
 }
 
 function authShell(title, text, inner) {
-  $('#fab').hidden = true; $('#back').hidden = true;
+  $('#back').hidden = true;
   view.innerHTML = `<div class="auth"><div class="auth-hero"><div class="empty-icon">🍲</div><h1>${title}</h1>${text ? `<p class="muted">${text}</p>` : ''}</div>${inner}</div>`;
 }
 
@@ -1020,7 +1020,7 @@ function renderChrome() {
   const labels = { '': t('Recipes'), plan: t('Meal plan'), shopping: t('Shopping') };
   $$('#tabs a').forEach(a => (a.querySelector('b').textContent = labels[a.dataset.tab]));
   $('#tabs [data-tab=plan]').hidden = !MEAL_PLAN;
-  $('#fab').setAttribute('aria-label', t('Add a recipe'));
+  $('#tabs .tab-add b').textContent = t('Add new');
   $('#back').setAttribute('aria-label', t('Back'));
   const lb = $('#lang-btn');
   lb.textContent = lang === 'bg' ? 'EN' : 'БГ';
@@ -1031,7 +1031,6 @@ function renderChrome() {
 async function route() {
   const [, page, id] = location.hash.replace(/^#\/?/, '/').split('/');
   document.body.classList.remove('cooking');
-  $('#fab').hidden = !!page;
   $('#back').hidden = !page || page === 'plan' || page === 'shopping';
   const tabs = !!user && !['edit', 'new', 'verify', 'reset', 'cook'].includes(page);
   $('#tabs').hidden = !tabs;
@@ -1054,7 +1053,7 @@ async function route() {
 }
 
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-action=add]') || e.target.closest('#fab')) openAddSheet();
+  if (e.target.closest('[data-action=add]')) openAddSheet();
 });
 $('#back').onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/'));
 $('#lang-btn').onclick = () => { setLang(lang === 'bg' ? 'en' : 'bg'); renderChrome(); route(); };

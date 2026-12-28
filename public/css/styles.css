@@ -43,9 +43,6 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 .actions.sticky { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--bg); justify-content: flex-end; }
 
-#fab { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); width: 60px; height: 60px; border-radius: 50%; border: 0;
-  background: var(--accent); color: #fff; font-size: 2rem; box-shadow: 0 6px 20px rgba(194, 83, 45, .4); cursor: pointer; z-index: 4; }
-
 .search input { width: 100%; height: 46px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
   padding: 0 18px; font: inherit; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 0 4px; scrollbar-width: none; }
@@ -100,7 +97,7 @@ li.sub { font-weight: 700; padding: 10px 14px 4px; list-style: none; }
 .steps li.sub { padding-left: 0; }
 .notes { white-space: pre-wrap; }
 body.cooking .recipe { font-size: 1.25rem; }
-body.cooking .recipe .hero, body.cooking #fab { display: none; }
+body.cooking .recipe .hero { display: none; }
 
 .edit label { display: block; font-weight: 600; font-size: .92rem; margin: 14px 0 0; }
 .edit input, .edit textarea, .stack input, .stack textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 10px;
@@ -175,7 +172,10 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent-ink);
 #tabs a b { font-weight: 600; }
 #tabs a.on { color: var(--accent-ink); background: var(--accent-soft); }
 #tabs a.on span { filter: none; opacity: 1; }
-body.has-tabs #fab { bottom: calc(84px + env(safe-area-inset-bottom)); }
+#tabs .tab-add { flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 0; border: 0; border-radius: 12px;
+  background: none; color: var(--accent); font: inherit; font-size: .75rem; cursor: pointer; }
+#tabs .tab-add span { display: grid; place-items: center; width: 44px; height: 1.56rem; border-radius: 999px; background: var(--accent); color: var(--on-accent, #fff); font-size: 1.3rem; line-height: 1; }
+#tabs .tab-add b { font-weight: 600; }
 body.has-tabs .actions.sticky { bottom: calc(64px + env(safe-area-inset-bottom)); }
 body.cooking #tabs { display: none; }
 

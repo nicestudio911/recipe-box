@@ -19,7 +19,7 @@ async function register(page) {
 }
 
 async function createRecipe(page, title) {
-  await page.locator('#fab').click();
+  await page.locator('#tabs .tab-add').click();
   await page.locator('[data-a=manual]').click();
   await page.fill('input[name=title]', title);
   await page.locator('form.edit button[type=submit]').click();
@@ -105,6 +105,22 @@ test('temporary write failure retries without a reconnect', async ({ page }) => 
     const response = await page.request.get(base + '/api/recipes');
     return (await response.json()).recipes.length;
   }, { timeout: 10000 }).toBe(1);
+});
+
+test('the Add new button in the bottom bar opens the add menu from any tab', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await register(page);
+  const add = page.locator('#tabs .tab-add');
+  await expect(add).toHaveText(/Add new/);
+  await page.locator('#tabs [data-tab=shopping]').click();
+  await expect(page.locator('form.add-item')).toBeVisible();
+  await add.click();
+  await expect(page.locator('.add-options')).toBeVisible();
+  await page.locator('[data-a=manual]').click();
+  await expect(page.locator('form.edit')).toBeVisible();
+  await page.goto(base + '/#/');
+  await page.locator('#lang-btn').click();
+  await expect(add).toHaveText(/Добави нова/);
 });
 
 test('the meal plan is hidden while switched off, and saved plans are kept', async ({ page }) => {
