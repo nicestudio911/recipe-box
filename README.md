@@ -11,7 +11,8 @@ A recipe app for phone and web, from one codebase (an installable web app).
 - **Paste text**: paste a recipe from a message or document.
 - Search, tags, favourites, collections, ½×/2×/3× quantity scaling, tick off ingredients and steps, backup and restore.
 - **Cooking mode**: one step at a time in big text, screen stays on, kitchen timers started from times found in the steps, and US ⇄ metric unit conversion.
-- **Shopping list and weekly meal plan**, saved to the account.
+- **Shopping list**, saved to the account.
+- **Weekly meal plan**: built but hidden for now; saved plans are kept. To bring it back, set `MEAL_PLAN = true` in `public/js/features.js`, bump `CACHE` in `public/sw.js`, and optionally add the `/#/plan` shortcut back to `public/manifest.webmanifest`.
 - **Share a recipe by link**: anyone with the link sees a read-only page and can save a copy to their own account. Sharing can be stopped at any time.
 - **Nutrition estimate** per serving (AI).
 - **Works offline**: recipes can be opened, added, edited and deleted without a connection; changes sync when it comes back.

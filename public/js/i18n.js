@@ -303,6 +303,7 @@ const BG = {
   'No ingredients to add': 'Няма продукти за добавяне',
   'Untick what you already have.': 'Махнете отметката от това, което вече имате.',
   'Your shopping list is empty': 'Списъкът за пазаруване е празен',
+  'Open a recipe and tap “Shopping list”.': 'Отворете рецепта и натиснете „Списък за пазаруване“.',
   'Open a recipe and tap “Add to shopping list”, or add the whole week from the meal plan.': 'Отворете рецепта и натиснете „Списък за пазаруване“ или добавете цялата седмица от менюто.',
   'In the basket': 'В кошницата',
   'Clear': 'Изчисти',

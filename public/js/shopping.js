@@ -1,4 +1,5 @@
 // Shopping list: add ingredients from recipes or the meal plan, tick them off in the shop.
+import { MEAL_PLAN } from './features.js';
 import { t, tn } from './i18n.js';
 import { $, $$, view, esc, toast, openSheet } from './ui.js';
 import { getList, saveList } from './db.js';
@@ -62,7 +63,7 @@ export async function renderShopping() {
       </div>
       <form class="add-item"><input name="text" placeholder="${t('Add an item, e.g. 1 l milk')}" autocomplete="off" aria-label="${t('Add an item')}"><button class="btn primary small">${t('Add')}</button></form>
       ${!list.items.length ? `<div class="empty"><div class="empty-icon">🛒</div><h2>${t('Your shopping list is empty')}</h2>
-        <p>${t('Open a recipe and tap “Add to shopping list”, or add the whole week from the meal plan.')}</p></div>` : ''}
+        <p>${MEAL_PLAN ? t('Open a recipe and tap “Add to shopping list”, or add the whole week from the meal plan.') : t('Open a recipe and tap “Shopping list”.')}</p></div>` : ''}
       ${[...groups].map(([g, items]) => `${g ? `<h2 class="group">${esc(g)}</h2>` : groups.size > 1 ? `<h2 class="group">${t('Other')}</h2>` : ''}<ul class="ingredients shop">${items.map(row).join('')}</ul>`).join('')}
       ${done.length ? `<div class="section-head"><h2>${t('In the basket')} <span class="muted">(${done.length})</span></h2><button class="btn small ghost" data-act="clear-done">${t('Clear')}</button></div>
         <ul class="ingredients shop">${done.map(row).join('')}</ul>` : ''}

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Recipe Box",
   "short_name": "Recipes",
-  "description": "Your recipes on phone and web: save them, snap them from a cookbook, import them from any link, plan meals and shop.",
+  "description": "Your recipes on phone and web: save them, snap them from a cookbook, import them from any link, and make a shopping list.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",
@@ -19,8 +19,7 @@
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "shortcuts": [
-    { "name": "Shopping list", "short_name": "Shopping", "url": "/#/shopping", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Meal plan", "short_name": "Plan", "url": "/#/plan", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Shopping list", "short_name": "Shopping", "url": "/#/shopping", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ],
   "share_target": {
     "action": "/",

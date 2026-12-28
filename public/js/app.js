@@ -4,6 +4,7 @@ import { t, tn, lang, setLang } from './i18n.js';
 import { $, $$, view, esc, lines, toast, fmtMins, resizeImage, pickFiles, openSheet, download } from './ui.js';
 import { renderShopping, offerToShopping } from './shopping.js';
 import { renderPlan, addToPlan } from './planner.js';
+import { MEAL_PLAN } from './features.js';
 import { renderCook } from './cook.js';
 import { stepHtml } from './timers.js';
 import { convertLine, convertTemps } from './units.js';
@@ -149,7 +150,7 @@ async function renderRecipe(id) {
         ${(r.tags || []).length || (r.collections || []).length ? `<div class="chips static">${(r.collections || []).map(c => `<a class="chip coll" href="#/" data-coll="${esc(c)}">📁 ${esc(c)}</a>`).join('')}${(r.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
         <div class="quick-actions">
           <button class="btn small" data-action="shop">🛒 ${t('Shopping list')}</button>
-          <button class="btn small" data-action="plan">📅 ${t('Meal plan')}</button>
+          ${MEAL_PLAN ? `<button class="btn small" data-action="plan">📅 ${t('Meal plan')}</button>` : ''}
           <button class="btn small" data-action="coll">📁 ${t('Collections')}</button>
         </div>
 
@@ -199,7 +200,7 @@ async function renderRecipe(id) {
     $('[data-action=share]').onclick = () => shareRecipe(r);
     $('[data-action=cook]').onclick = () => { cookFactor = factor; location.hash = `#/cook/${r.id}`; };
     $('[data-action=shop]').onclick = () => offerToShopping([{ title: r.title, lines: (r.ingredients || []).map(l => scaleLine(l, factor)) }]);
-    $('[data-action=plan]').onclick = () => addToPlan(r);
+    if (MEAL_PLAN) $('[data-action=plan]').onclick = () => addToPlan(r);
     const nb = $('[data-action=nutrition]');
     if (nb) nb.onclick = async () => {
       nb.disabled = true; nb.textContent = t('Calculating… (about 15 seconds)');
@@ -1018,6 +1019,7 @@ function renderChrome() {
   $('#settings-link').hidden = !user;
   const labels = { '': t('Recipes'), plan: t('Meal plan'), shopping: t('Shopping') };
   $$('#tabs a').forEach(a => (a.querySelector('b').textContent = labels[a.dataset.tab]));
+  $('#tabs [data-tab=plan]').hidden = !MEAL_PLAN;
   $('#fab').setAttribute('aria-label', t('Add a recipe'));
   $('#back').setAttribute('aria-label', t('Back'));
   const lb = $('#lang-btn');
@@ -1045,7 +1047,7 @@ async function route() {
   if (page === 'edit') return renderEdit(id);
   if (page === 'new') return renderEdit(null);
   if (page === 'settings') return renderSettings();
-  if (page === 'plan') return renderPlan();
+  if (page === 'plan' && MEAL_PLAN) return renderPlan();
   if (page === 'cook') return renderCook(id, { transform: l => convertLine(scaleLine(l, cookFactor), units), stepTransform: s => convertTemps(s, units) });
   if (page === 'shopping') return renderShopping();
   location.hash = '#/';
