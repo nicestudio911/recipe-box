@@ -73,7 +73,7 @@ const BG = {
 
   // list
   'No recipes yet': 'Още няма рецепти',
-  'Add your first one. Write it yourself, snap a photo of a cookbook page, or paste a link.': 'Добавете първата си рецепта. Напишете я сами, снимайте страница от готварска книга или поставете връзка.',
+  'Tap “Add new” below. Write it yourself, snap a photo of a cookbook page, or paste a link.': 'Натиснете „Добави нова“ долу. Напишете я сами, снимайте страница от готварска книга или поставете връзка.',
   'Add a recipe': 'Добави рецепта',
   'Add new': 'Добави нова',
   'Nothing matches “{q}”.': 'Няма резултати за „{q}“.',

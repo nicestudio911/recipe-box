@@ -69,8 +69,7 @@ async function renderList(loaded) {
       <div class="empty">
         <div class="empty-icon">🍲</div>
         <h2>${t('No recipes yet')}</h2>
-        <p>${t('Add your first one. Write it yourself, snap a photo of a cookbook page, or paste a link.')}</p>
-        <button class="btn primary" data-action="add">${t('Add a recipe')}</button>
+        <p>${t('Tap “Add new” below. Write it yourself, snap a photo of a cookbook page, or paste a link.')}</p>
       </div>` :
       shown.length ? `<div class="grid">${shown.slice(0, 40).map(card).join('')}</div>` : `<p class="muted center">${t('Nothing matches “{q}”.', { q: esc(listQuery) })}</p>`}`;
 

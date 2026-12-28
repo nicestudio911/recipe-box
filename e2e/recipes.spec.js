@@ -53,6 +53,23 @@ test('offline recipe reaches the server after reconnecting', async ({ page, cont
   expect((await response.json()).recipes[0].title).toBe('Offline soup');
 });
 
+test('the home page shows two recipes per row on a phone', async ({ page }) => {
+  await register(page);
+  for (const title of ['One', 'Two', 'Averyveryveryverylongrecipenamewithoutanyspaces']) {
+    expect((await page.request.post(base + '/api/recipes', { data: { title } })).ok()).toBe(true);
+  }
+  for (const width of [320, 390, 560]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.reload();
+    await expect(page.locator('.card')).toHaveCount(3);
+    const boxes = await page.locator('.card').evaluateAll(els => els.map(e => e.getBoundingClientRect().toJSON()));
+    expect(boxes[1].top).toBe(boxes[0].top);
+    expect(boxes[2].top).toBeGreaterThan(boxes[0].top);
+    expect(Math.abs(boxes[1].width - boxes[0].width)).toBeLessThan(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test('a recipe without a photo shows the soup bowl', async ({ page }) => {
   await register(page);
   const photo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -111,6 +128,7 @@ test('the Add new button in the bottom bar opens the add menu from any tab', asy
   await page.setViewportSize({ width: 390, height: 844 });
   await register(page);
   const add = page.locator('#tabs .tab-add');
+  await expect(page.locator('main [data-action=add]')).toHaveCount(0); // the bottom bar is the only add button
   await expect(add).toHaveText(/Add new/);
   await page.locator('#tabs [data-tab=shopping]').click();
   await expect(page.locator('form.add-item')).toBeVisible();
