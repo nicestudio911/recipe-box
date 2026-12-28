@@ -260,3 +260,13 @@ body.cooking .cook { padding-bottom: 70px; }
 .google-btn { width: 100%; gap: 10px; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .85rem; margin: 14px 0; }
 .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+
+/* dictate a recipe */
+.voice-lang { display: flex; gap: 8px; margin: 12px 0 4px; }
+.voice-rec { display: flex; align-items: center; gap: 16px; margin: 16px 0; }
+.voice-rec[hidden], .voice-lang[hidden] { display: none; }
+.mic { width: 72px; height: 72px; flex: none; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface); font-size: 2rem; cursor: pointer; }
+.mic.on { background: var(--accent); animation: mic 1s ease-in-out infinite alternate; }
+@keyframes mic { from { box-shadow: 0 0 0 0 rgba(0,0,0,.15); } to { box-shadow: 0 0 0 12px rgba(0,0,0,0); } }
+.voice-time { font-variant-numeric: tabular-nums; }
+.voice-text { width: 100%; }

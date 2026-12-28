@@ -94,3 +94,22 @@ test('temporary write failure retries without a reconnect', async ({ page }) => 
     return (await response.json()).recipes.length;
   }, { timeout: 10000 }).toBe(1);
 });
+
+test('the meal plan is hidden while switched off, and saved plans are kept', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await register(page);
+  const plan = { days: { '2026-12-28': [{ id: 'm1', recipeId: '', text: 'Leftovers' }] } };
+  expect((await page.request.put(base + '/api/lists/plan', { data: plan, headers: { origin: base } })).ok()).toBe(true);
+  await createRecipe(page, 'Pear tart');
+  await expect(page.locator('[data-action=shop]')).toBeVisible();
+  await expect(page.locator('[data-action=plan]')).toHaveCount(0);
+  await expect(page.locator('#tabs a:visible')).toHaveCount(2);
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/recipe.png' });
+  // Old bookmarks and home screen shortcuts land on the recipe list
+  await page.goto(base + '/#/plan');
+  await expect(page.locator('#q')).toBeVisible();
+  await expect(page).toHaveURL(base + '/#/');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/list.png' });
+  const saved = await (await page.request.get(base + '/api/lists/plan')).json();
+  expect(JSON.stringify(saved)).toContain('Leftovers');
+});

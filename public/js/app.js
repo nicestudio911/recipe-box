@@ -4,6 +4,7 @@ import { t, tn, lang, setLang } from './i18n.js';
 import { $, $$, view, esc, lines, toast, fmtMins, resizeImage, pickFiles, openSheet, download } from './ui.js';
 import { renderShopping, offerToShopping } from './shopping.js';
 import { renderPlan, addToPlan } from './planner.js';
+import { MEAL_PLAN } from './features.js';
 import { renderCook } from './cook.js';
 import { stepHtml } from './timers.js';
 import { convertLine, convertTemps } from './units.js';
@@ -149,7 +150,7 @@ async function renderRecipe(id) {
         ${(r.tags || []).length || (r.collections || []).length ? `<div class="chips static">${(r.collections || []).map(c => `<a class="chip coll" href="#/" data-coll="${esc(c)}">📁 ${esc(c)}</a>`).join('')}${(r.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
         <div class="quick-actions">
           <button class="btn small" data-action="shop">🛒 ${t('Shopping list')}</button>
-          <button class="btn small" data-action="plan">📅 ${t('Meal plan')}</button>
+          ${MEAL_PLAN ? `<button class="btn small" data-action="plan">📅 ${t('Meal plan')}</button>` : ''}
           <button class="btn small" data-action="coll">📁 ${t('Collections')}</button>
         </div>
 
@@ -199,7 +200,7 @@ async function renderRecipe(id) {
     $('[data-action=share]').onclick = () => shareRecipe(r);
     $('[data-action=cook]').onclick = () => { cookFactor = factor; location.hash = `#/cook/${r.id}`; };
     $('[data-action=shop]').onclick = () => offerToShopping([{ title: r.title, lines: (r.ingredients || []).map(l => scaleLine(l, factor)) }]);
-    $('[data-action=plan]').onclick = () => addToPlan(r);
+    if (MEAL_PLAN) $('[data-action=plan]').onclick = () => addToPlan(r);
     const nb = $('[data-action=nutrition]');
     if (nb) nb.onclick = async () => {
       nb.disabled = true; nb.textContent = t('Calculating… (about 15 seconds)');
@@ -336,7 +337,7 @@ async function renderEdit(id) {
       <label>${t('Tags')} <span class="muted small">${t('comma separated')}</span><input name="tags" value="${esc((r.tags || []).join(', '))}" placeholder="${t('dinner, vegetarian')}"></label>
       <label>${t('Notes')}<textarea name="notes" rows="3">${esc(r.notes)}</textarea></label>
       <label>${t('Source link')}<input name="sourceUrl" type="url" value="${esc(r.sourceUrl)}" placeholder="https://"></label>
-      ${r._rawText ? `<details class="raw"><summary>${draft?._from === 'photo' ? t('Recognised text from the photo') : draft?._from === 'video' ? t('What is said in the video') : t('Original text from the post')}</summary><pre>${esc(r._rawText)}</pre></details>` : ''}
+      ${r._rawText ? `<details class="raw"><summary>${draft?._from === 'photo' ? t('Recognised text from the photo') : draft?._from === 'video' ? t('What is said in the video') : draft?._from === 'voice' ? t('What you said') : t('Original text from the post')}</summary><pre>${esc(r._rawText)}</pre></details>` : ''}
 
       <div class="actions sticky">
         <button type="button" class="btn" data-act="cancel">${t('Cancel')}</button>
@@ -643,6 +644,7 @@ function openAddSheet() {
       <button data-a="cam"><span>📷</span><b>${t('Take a photo')}</b><small>${t('Of a cookbook page or a handwritten card')}</small></button>
       <button data-a="upload"><span>🖼️</span><b>${t('Upload photos')}</b><small>${t('One or more pictures of a recipe')}</small></button>
       ${aiEnabled ? `<button data-a="video"><span>🎬</span><b>${t('From a video')}</b><small>${t('A recipe video saved on your phone, e.g. from TikTok or Instagram. We read the text shown on screen.')}</small></button>` : ''}
+      ${voiceMode() ? `<button data-a="voice"><span>🎙️</span><b>${t('Dictate it')}</b><small>${t('Say the ingredients and how to make it. We write the recipe down for you.')}</small></button>` : ''}
       <button data-a="url"><span>🔗</span><b>${t('From a link')}</b><small>${t('Recipe website, YouTube, TikTok, Instagram or Facebook')}</small></button>
       <button data-a="paste"><span>📋</span><b>${t('Paste text')}</b><small>${t('Copied from a message or a document')}</small></button>
       <button data-a="manual"><span>✍️</span><b>${t('Write it myself')}</b><small>${t('Start with an empty recipe')}</small></button>
@@ -653,6 +655,8 @@ function openAddSheet() {
     panel.querySelector('[data-a=url]').onclick = () => { close(); openUrlSheet(); };
     const video = panel.querySelector('[data-a=video]');
     if (video) video.onclick = async () => { close(); importFromVideo((await pickFiles({ accept: 'video/*' }))[0]); };
+    const voice = panel.querySelector('[data-a=voice]');
+    if (voice) voice.onclick = () => { close(); importFromVoice(); };
     panel.querySelector('[data-a=paste]').onclick = () => { close(); openPasteSheet(); };
   });
 }
@@ -728,6 +732,174 @@ async function importFromVideo(file) {
     status(e.message); panel.querySelector('.status').classList.add('error');
     panel.querySelector('.progress').classList.remove('busy');
     panel.querySelector('[data-a=cancel]').textContent = t('Close');
+  }
+}
+
+// ---------- dictate a recipe ----------
+// 'record': the server has speech-to-text, so we record the sound and upload it.
+// 'browser': no speech-to-text on the server, but the browser can recognise speech itself (Chrome, Safari).
+const SpeechRec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+function voiceMode() {
+  if (!aiEnabled) return null;
+  if (speechEnabled && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) return 'record';
+  if (SpeechRec) return 'browser';
+  return null;
+}
+const MAX_DICTATION_SECONDS = 10 * 60;
+
+function importFromVoice() {
+  const mode = voiceMode();
+  if (!mode) return;
+  let speech = lang;            // language spoken: 'bg' | 'en'
+  let stream = null, recorder = null, chunks = [], recognition = null;
+  let recording = false, started = 0, tick = null, finalText = '', cancelled = false;
+
+  const close = openSheet(`
+    <h2>${t('Dictate a recipe')}</h2>
+    <p class="muted small">${t('Say the name of the dish, the ingredients with their amounts, then how to make it. Speak naturally, we will sort it out.')}</p>
+    <div class="voice-lang" role="group" aria-label="${t('Language you speak')}">
+      <button type="button" class="chip" data-speech="bg">Български</button>
+      <button type="button" class="chip" data-speech="en">English</button>
+    </div>
+    <div class="voice-rec">
+      <button type="button" class="mic" data-a="mic" aria-label="${t('Start recording')}">🎙️</button>
+      <div><b class="voice-label">${t('Tap to start')}</b><div class="muted small voice-time"></div></div>
+    </div>
+    ${mode === 'browser' ? `<textarea class="voice-text" rows="6" hidden placeholder="${t('What you say appears here. You can correct it before you continue.')}"></textarea>` : ''}
+    <div class="progress" hidden><div class="bar"></div></div>
+    <p class="muted small status"></p>
+    <div class="actions">
+      <button class="btn ghost" data-a="cancel">${t('Cancel')}</button>
+      <button class="btn primary" data-a="done" hidden>${t('Continue')}</button>
+    </div>`, (panel, closeFn) => {
+    const cancel = () => { cancelled = true; stopAll(); closeFn(); };
+    panel.querySelector('[data-a=cancel]').onclick = cancel;
+    document.querySelector('#sheet .sheet-backdrop').onclick = cancel;
+  });
+  const panel = $('#sheet .sheet-panel');
+  const q = sel => panel.querySelector(sel);
+  const status = (text, isError = false) => { q('.status').textContent = text; q('.status').classList.toggle('error', isError); };
+  const textBox = q('.voice-text');
+
+  const showLang = () => panel.querySelectorAll('[data-speech]').forEach(b => b.classList.toggle('on', b.dataset.speech === speech));
+  showLang();
+  panel.querySelectorAll('[data-speech]').forEach(b => b.onclick = () => { if (!recording) { speech = b.dataset.speech; showLang(); } });
+
+  const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  function setRecording(on) {
+    recording = on;
+    q('.mic').classList.toggle('on', on);
+    q('.mic').setAttribute('aria-label', on ? t('Stop recording') : t('Start recording'));
+    q('.voice-label').textContent = on ? t('Listening… tap to stop') : t('Tap to start');
+    panel.querySelectorAll('[data-speech]').forEach(b => { b.disabled = on; });
+    clearInterval(tick);
+    if (on) {
+      started = Date.now();
+      q('.voice-time').textContent = fmt(0);
+      tick = setInterval(() => {
+        const secs = Math.floor((Date.now() - started) / 1000);
+        q('.voice-time').textContent = fmt(secs);
+        if (secs >= MAX_DICTATION_SECONDS) stop();
+      }, 500);
+    }
+  }
+  function stopAll() {
+    clearInterval(tick);
+    recording = false;
+    try { recorder?.state === 'recording' && recorder.stop(); } catch {}
+    try { recognition?.abort(); } catch {}
+    stream?.getTracks().forEach(tr => tr.stop());
+  }
+
+  async function start() {
+    status('');
+    if (mode === 'record') {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      } catch {
+        return status(t('We could not use the microphone. Allow microphone access for this site and try again.'), true);
+      }
+      if (cancelled) return stopAll();
+      const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find(m => MediaRecorder.isTypeSupported?.(m));
+      recorder = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+      chunks = [];
+      recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+      recorder.onstop = () => { stream.getTracks().forEach(tr => tr.stop()); if (!cancelled) upload(new Blob(chunks, { type: (recorder.mimeType || type || 'audio/webm').split(';')[0] })); };
+      recorder.start(1000);
+      setRecording(true);
+    } else {
+      recognition = new SpeechRec();
+      recognition.lang = speech === 'bg' ? 'bg-BG' : 'en-US';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      textBox.hidden = false;
+      const base = textBox.value.trim();
+      finalText = base ? base + ' ' : '';
+      recognition.onresult = e => {
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) finalText += r[0].transcript.trim() + ' '; else interim += r[0].transcript;
+        }
+        textBox.value = (finalText + interim).trim();
+        textBox.scrollTop = textBox.scrollHeight;
+      };
+      recognition.onerror = e => {
+        if (e.error === 'no-speech' || e.error === 'aborted') return;
+        stopAll(); setRecording(false);
+        status(e.error === 'not-allowed' || e.error === 'service-not-allowed'
+          ? t('We could not use the microphone. Allow microphone access for this site and try again.')
+          : t('Speech recognition stopped. Check your connection and try again.'), true);
+      };
+      // Phones end recognition after a pause: keep listening until the user taps stop
+      recognition.onend = () => { if (recording) { try { recognition.start(); } catch { setRecording(false); } } };
+      try { recognition.start(); } catch { return status(t('Speech recognition stopped. Check your connection and try again.'), true); }
+      setRecording(true);
+    }
+  }
+
+  function stop() {
+    setRecording(false);
+    if (mode === 'record') { try { recorder.stop(); } catch {} return; }
+    try { recognition.stop(); } catch {}
+    q('[data-a=done]').hidden = !textBox.value.trim();
+    q('.voice-label').textContent = t('Tap to add more');
+    if (textBox.value.trim()) status(t('Check the text, then tap Continue.'));
+  }
+
+  q('[data-a=mic]').onclick = () => (recording ? stop() : start());
+  q('[data-a=done]').onclick = () => {
+    const text = textBox.value.trim();
+    if (text) send(() => api(`/api/import/voice?lang=${lang}&speech=${speech}`, { method: 'POST', body: { transcript: text } }));
+  };
+
+  async function upload(blob) {
+    if (blob.size < 1000) return status(t('The recording is empty. Please try again and speak a little longer.'), true);
+    send(onProgress => uploadVideo(blob, `/api/import/voice?lang=${lang}&speech=${speech}`, onProgress));
+  }
+
+  async function send(request) {
+    q('.voice-rec').hidden = true;
+    q('.voice-lang').hidden = true;
+    if (textBox) textBox.hidden = true;
+    q('[data-a=done]').hidden = true;
+    q('.progress').hidden = false;
+    q('.progress').classList.add('busy');
+    status(t('Writing down your recipe… (can take up to a minute)'));
+    try {
+      const data = await request(p => { if (p < 1) status(t('Uploading the recording… {p}%', { p: Math.round(p * 100) })); else status(t('Writing down your recipe… (can take up to a minute)')); });
+      if (cancelled) return;
+      draft = { ...data, _from: 'voice' };
+      close(); location.hash = '#/new';
+    } catch (e) {
+      if (cancelled) return;
+      q('.progress').hidden = true;
+      status(e.message, true);
+      q('.voice-rec').hidden = false;
+      q('.voice-lang').hidden = false;
+      q('.voice-label').textContent = t('Tap to try again');
+      if (textBox) { textBox.hidden = false; q('[data-a=done]').hidden = !textBox.value.trim(); }
+    }
   }
 }
 
@@ -847,6 +1019,7 @@ function renderChrome() {
   $('#settings-link').hidden = !user;
   const labels = { '': t('Recipes'), plan: t('Meal plan'), shopping: t('Shopping') };
   $$('#tabs a').forEach(a => (a.querySelector('b').textContent = labels[a.dataset.tab]));
+  $('#tabs [data-tab=plan]').hidden = !MEAL_PLAN;
   $('#fab').setAttribute('aria-label', t('Add a recipe'));
   $('#back').setAttribute('aria-label', t('Back'));
   const lb = $('#lang-btn');
@@ -874,7 +1047,7 @@ async function route() {
   if (page === 'edit') return renderEdit(id);
   if (page === 'new') return renderEdit(null);
   if (page === 'settings') return renderSettings();
-  if (page === 'plan') return renderPlan();
+  if (page === 'plan' && MEAL_PLAN) return renderPlan();
   if (page === 'cook') return renderCook(id, { transform: l => convertLine(scaleLine(l, cookFactor), units), stepTransform: s => convertTemps(s, units) });
   if (page === 'shopping') return renderShopping();
   location.hash = '#/';
