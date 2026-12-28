@@ -65,6 +65,13 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; }
 .soup-rim { fill: var(--rim); } .soup-broth { fill: var(--broth); } .soup-carrot { fill: var(--carrot); } .soup-herb { fill: var(--herb); }
 .card-body { padding: 12px 14px 14px; }
 .card-body p { margin: 4px 0 0; }
+/* phones: two recipes per row */
+@media (max-width: 560px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .thumb { aspect-ratio: 1; }
+  .card-body { padding: 10px 12px 12px; }
+  .card-body h3 { font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+}
 .star { color: var(--star); }
 
 .empty { text-align: center; padding: 48px 16px; }
