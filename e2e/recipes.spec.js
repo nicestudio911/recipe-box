@@ -53,19 +53,20 @@ test('offline recipe reaches the server after reconnecting', async ({ page, cont
   expect((await response.json()).recipes[0].title).toBe('Offline soup');
 });
 
-test('the home page shows two recipes per row on a phone', async ({ page }) => {
+test('the home page shows three recipes per row', async ({ page }) => {
   await register(page);
-  for (const title of ['One', 'Two', 'Averyveryveryverylongrecipenamewithoutanyspaces']) {
+  for (const title of ['One', 'Two', 'Three', 'Averyveryveryverylongrecipenamewithoutanyspaces']) {
     expect((await page.request.post(base + '/api/recipes', { data: { title } })).ok()).toBe(true);
   }
-  for (const width of [320, 390, 560]) {
+  for (const width of [320, 390, 600, 1100]) {
     await page.setViewportSize({ width, height: 844 });
     await page.reload();
-    await expect(page.locator('.card')).toHaveCount(3);
+    await expect(page.locator('.card')).toHaveCount(4);
     const boxes = await page.locator('.card').evaluateAll(els => els.map(e => e.getBoundingClientRect().toJSON()));
     expect(boxes[1].top).toBe(boxes[0].top);
-    expect(boxes[2].top).toBeGreaterThan(boxes[0].top);
-    expect(Math.abs(boxes[1].width - boxes[0].width)).toBeLessThan(1);
+    expect(boxes[2].top).toBe(boxes[0].top);
+    expect(boxes[3].top).toBeGreaterThan(boxes[0].top);
+    expect(Math.abs(boxes[2].width - boxes[0].width)).toBeLessThan(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 });
