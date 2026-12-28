@@ -51,7 +51,7 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; }
 .chip { flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: 6px 14px; border-radius: 999px; font: inherit; font-size: .9rem; cursor: pointer; }
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px; margin-top: 14px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
 .card { background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); text-decoration: none; color: inherit;
   display: flex; flex-direction: column; transition: transform .12s; }
 .card:hover { transform: translateY(-2px); }
@@ -66,12 +66,13 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; }
 .soup-rim { fill: var(--rim); } .soup-broth { fill: var(--broth); } .soup-carrot { fill: var(--carrot); } .soup-herb { fill: var(--herb); }
 .card-body { padding: 12px 14px 14px; }
 .card-body p { margin: 4px 0 0; }
-/* phones: two recipes per row */
+/* phones: three narrow cards per row, only picture and name */
 @media (max-width: 560px) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .grid { gap: 8px; }
   .thumb { aspect-ratio: 1; }
-  .card-body { padding: 10px 12px 12px; }
-  .card-body h3 { font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .card-body { padding: 8px 8px 10px; }
+  .card-body h3 { font-size: .85rem; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+  .card-body p { display: none; }
 }
 .star { color: var(--star); }
 
