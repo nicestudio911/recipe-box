@@ -62,7 +62,7 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; }
 /* soup bowl for recipes without a photo */
 .soup { display: block; height: 76%; aspect-ratio: 1; --bowl: #c2532d; --bowl-dark: #9c3f20; --rim: #fffaf4; --broth: #eba23f; --carrot: #d9691f; --herb: #5c8a3a; }
 @media (prefers-color-scheme: dark) { .soup { --bowl: #d56a43; --bowl-dark: #a84b29; --rim: #f6e9dc; } }
-.soup-steam { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; opacity: .5; }
+.soup-steam { fill: none; stroke: var(--accent-ink); stroke-width: 5; stroke-linecap: round; opacity: .5; }
 .soup-bowl { fill: var(--bowl); } .soup-foot { fill: var(--bowl-dark); }
 .soup-shine { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; opacity: .3; }
 .soup-rim { fill: var(--rim); } .soup-broth { fill: var(--broth); } .soup-carrot { fill: var(--carrot); } .soup-herb { fill: var(--herb); }
@@ -160,9 +160,6 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent-ink);
 .lang-btn { font-size: .85rem; font-weight: 700; width: auto; padding: 0 10px; border-radius: 999px; }
 .lang-pick button { padding: 8px 16px; }
 .legal-links { margin-top: 24px; }
-
-/* steam above the soup bowl picture: the plain yellow would vanish on the pale yellow behind it */
-.soup .soup-steam { stroke: var(--accent-ink); }
 
 /* add buttons: dark plus on yellow, readable label in the bottom bar */
 #fab { color: var(--on-accent); box-shadow: 0 6px 20px rgba(90, 70, 0, .3); }
