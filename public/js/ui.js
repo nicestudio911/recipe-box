@@ -48,12 +48,20 @@ export function resizeImage(file, max = 1400, quality = 0.82) {
   });
 }
 
+// The input has to be in the page while the picker is open: iPhone browsers can throw away an input that is not,
+// and then the chosen photo never arrives and nothing happens.
+let picker = null;
 export function pickFiles({ camera = false, multiple = false, accept = 'image/*' } = {}) {
+  picker?.remove(); // left over if an older browser did not tell us the picker was closed
   return new Promise(resolve => {
-    const input = document.createElement('input');
+    const input = picker = document.createElement('input');
     input.type = 'file'; input.accept = accept; input.multiple = multiple;
     if (camera) input.capture = 'environment';
-    input.onchange = () => resolve([...input.files]);
+    input.className = 'file-picker'; input.tabIndex = -1; input.setAttribute('aria-hidden', 'true');
+    const done = files => { input.remove(); if (picker === input) picker = null; resolve(files); };
+    input.onchange = () => done([...input.files]);
+    input.oncancel = () => done([]);
+    document.body.append(input);
     input.click();
   });
 }
