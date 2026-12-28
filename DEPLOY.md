@@ -64,6 +64,10 @@ Fly.io restarts the app with the new secrets, and the email features appear.
 3. Optional, to test imports from GitHub: add the same key as a repository secret
    `ANTHROPIC_API_KEY`, then run **Actions → Try link imports** with some links.
 
+If the app says that AI reading is not working, run **Actions → Try link imports** with
+"Send the Bulgarian test photos" ticked. Its last step shows the reason, for example
+`invalid x-api-key` when the key was deleted or replaced.
+
 Each social media import then costs roughly 2–4 US cents. Without the key, social
 imports still work for captions that are written as a clear list.
 

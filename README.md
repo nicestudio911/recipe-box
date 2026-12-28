@@ -14,7 +14,7 @@ A recipe app for phone and web, from one codebase (an installable web app).
 - **Shopping list**, saved to the account.
 - **Weekly meal plan**: built but hidden for now; saved plans are kept. To bring it back, set `MEAL_PLAN = true` in `public/js/features.js`, bump `CACHE` in `public/sw.js`, and optionally add the `/#/plan` shortcut back to `public/manifest.webmanifest`.
 - **Share a recipe by link**: anyone with the link sees a read-only page and can save a copy to their own account. Sharing can be stopped at any time.
-- **Nutrition estimate** per serving (AI).
+- **Nutrition values**: saved when the photo, link or video gives them; otherwise the app can estimate them per serving (AI).
 - **Works offline**: recipes can be opened, added, edited and deleted without a connection; changes sync when it comes back.
 - **English and Bulgarian** interface.
 - **Accounts**: anyone can sign up with email and password, or with Google when it is set up. Each person's recipes are stored on the server and show up on every device they log in on. A copy stays on the device so recipes still open offline. Recipes saved by version 1 (device only) are offered for upload at first login.
