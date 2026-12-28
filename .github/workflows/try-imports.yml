@@ -12,6 +12,10 @@ on:
         description: Import through the live app (creates and then deletes a throwaway account)
         type: boolean
         default: false
+      photos:
+        description: Send the Bulgarian test photos through the live app (throwaway account)
+        type: boolean
+        default: false
       show_pages:
         description: Describe the raw pages the sites sent (for debugging)
         type: boolean
@@ -47,3 +51,8 @@ jobs:
         run: |
           APP=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
           node scripts/try-live.mjs "https://$APP.fly.dev" $URLS
+      - name: Read the test photos through the live app
+        if: inputs.photos
+        run: |
+          APP=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
+          node scripts/try-live.mjs "https://$APP.fly.dev" e2e/fixtures/photos/*.jpg
