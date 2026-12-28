@@ -1,7 +1,7 @@
 import { library, resolveList, allRecipes, getRecipe, saveRecipe, saveCached, pendingCount, syncOutbox, deleteRecipe, importAll, api, currentUser, resetPassword, signUp, logIn, logOut, deleteAccount, legacyRecipes, moveLegacyRecipes, uploadVideo } from './db.js';
 import { parseRecipeText } from './parse-text.js';
 import { t, tn, lang, setLang } from './i18n.js';
-import { $, $$, view, esc, lines, toast, fmtMins, resizeImage, pickFiles, openSheet, download } from './ui.js';
+import { $, $$, view, esc, lines, toast, fmtMins, resizeImage, pickFiles, openSheet, download, soupBowl } from './ui.js';
 import { renderShopping, offerToShopping } from './shopping.js';
 import { renderPlan, addToPlan } from './planner.js';
 import { renderCook } from './cook.js';
@@ -117,7 +117,7 @@ async function renderList(loaded) {
 function card(r) {
   const time = r.totalTime || ((r.prepTime || 0) + (r.cookTime || 0));
   return `<a class="card" href="#/recipe/${r.id}">
-    <div class="thumb">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span>🍽️</span>'}</div>
+    <div class="thumb">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : soupBowl}</div>
     <div class="card-body">
       <h3>${r.favorite ? '<span class="star">★</span> ' : ''}${esc(r.title)}${r._pending ? ` <span class="pending" title="${t('Waiting to sync')}">⏳</span>` : ''}</h3>
       <p class="muted small">${[tn((r.ingredients || []).length, 'ingredient', 'ingredients'), fmtMins(time)].filter(Boolean).join(' · ')}</p>
