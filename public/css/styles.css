@@ -44,7 +44,7 @@ main { max-width: 860px; margin: 0 auto; padding: 16px; }
 .actions.sticky { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--bg); justify-content: flex-end; }
 
 #fab { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); width: 60px; height: 60px; border-radius: 50%; border: 0;
-  background: var(--accent); color: var(--on-accent); font-size: 2rem; box-shadow: 0 6px 20px rgba(90, 70, 0, .3); cursor: pointer; z-index: 4; }
+  background: var(--accent); color: #fff; font-size: 2rem; box-shadow: 0 6px 20px rgba(194, 83, 45, .4); cursor: pointer; z-index: 4; }
 
 .search input { width: 100%; height: 46px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
   padding: 0 18px; font: inherit; }
@@ -156,6 +156,10 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent-ink);
 
 /* steam above the soup bowl picture: the plain yellow would vanish on the pale yellow behind it */
 .soup .soup-steam { stroke: var(--accent-ink); }
+
+/* add buttons: dark plus on yellow, readable label in the bottom bar */
+#fab { color: var(--on-accent); box-shadow: 0 6px 20px rgba(90, 70, 0, .3); }
+#tabs button.tab-add { color: var(--accent-ink); }
 
 /* bottom tabs */
 #tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; justify-content: center; gap: 4px;
