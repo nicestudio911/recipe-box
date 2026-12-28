@@ -1,4 +1,5 @@
 [hidden] { display: none !important; }
+.file-picker { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 :root {
   /* white and yellow: --accent fills (with --on-accent text on top), --accent-ink is the readable dark gold for text and icons */
   --bg: #ffffff; --surface: #ffffff; --text: #27220f; --muted: #6e6750; --line: #ebe6d3;

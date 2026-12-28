@@ -349,7 +349,7 @@ async function renderEdit(id) {
   const setPhoto = async camera => {
     const [f] = await pickFiles({ camera });
     if (!f) return;
-    image = await resizeImage(f);
+    try { image = await resizeImage(f); } catch (e) { toast(e.message, 4000); return; }
     $('.photo-prev').innerHTML = `<img src="${image}" alt="">`;
   };
   form.querySelector('[data-act=cam]').onclick = () => setPhoto(true);
