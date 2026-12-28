@@ -53,6 +53,18 @@ test('offline recipe reaches the server after reconnecting', async ({ page, cont
   expect((await response.json()).recipes[0].title).toBe('Offline soup');
 });
 
+test('a recipe without a photo shows the soup bowl', async ({ page }) => {
+  await register(page);
+  const photo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  for (const data of [{ title: 'Plain soup' }, { title: 'Photo soup', image: photo }]) {
+    expect((await page.request.post(base + '/api/recipes', { data })).ok()).toBe(true);
+  }
+  await page.reload();
+  await expect(page.locator('.card', { hasText: 'Plain soup' }).locator('.thumb svg.soup')).toBeVisible();
+  await expect(page.locator('.card', { hasText: 'Photo soup' }).locator('.thumb img')).toHaveCount(1);
+  await expect(page.locator('.card', { hasText: 'Photo soup' }).locator('.soup')).toHaveCount(0);
+});
+
 test('library loads 40 at a time and search finds an older recipe', async ({ page }) => {
   await register(page);
   for (let i = 0; i < 41; i++) {

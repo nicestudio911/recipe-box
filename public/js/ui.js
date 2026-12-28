@@ -7,6 +7,18 @@ export const view = document.getElementById('view');
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const lines = s => String(s || '').split('\n').map(l => l.trim()).filter(Boolean);
 
+// Picture for recipes without a photo: a steaming bowl of soup. Colours are in styles.css (.soup), so it follows dark mode.
+export const soupBowl = `<svg class="soup" viewBox="0 0 120 120" aria-hidden="true">
+  <g class="soup-steam"><path d="M42 45c-8-10 7-15 0-27"/><path d="M60 41c-9-12 8-18 0-32"/><path d="M78 45c-8-10 7-15 0-27"/></g>
+  <path class="soup-foot" d="M44 98h32l3 9a3 3 0 0 1-3 4H44a3 3 0 0 1-3-4z"/>
+  <path class="soup-bowl" d="M14 62c0 25 19 42 46 42s46-17 46-42z"/>
+  <path class="soup-shine" d="M25 76c4 9 10 14 18 18"/>
+  <ellipse class="soup-rim" cx="60" cy="62" rx="48" ry="13"/>
+  <ellipse class="soup-broth" cx="60" cy="63" rx="40" ry="8.5"/>
+  <g class="soup-carrot"><ellipse cx="45" cy="63" rx="7" ry="3"/><ellipse cx="73" cy="66" rx="6" ry="2.6"/></g>
+  <g class="soup-herb"><ellipse cx="59" cy="60" rx="5" ry="1.9" transform="rotate(-14 59 60)"/><ellipse cx="82" cy="60.5" rx="4.5" ry="1.7" transform="rotate(12 82 60.5)"/></g>
+</svg>`;
+
 export function toast(msg, ms = 2600) {
   const el = $('#toast');
   el.textContent = msg; el.hidden = false;

@@ -1,6 +1,6 @@
 // Weekly meal planner: put recipes (or free text like "Leftovers") on days, then shop for the week.
 import { t, lang } from './i18n.js';
-import { $, $$, view, esc, toast, openSheet } from './ui.js';
+import { $, $$, view, esc, toast, openSheet, soupBowl } from './ui.js';
 import { getList, saveList, allRecipes } from './db.js';
 import { offerToShopping } from './shopping.js';
 
@@ -39,7 +39,7 @@ export async function renderPlan() {
             ${meals.length ? `<ul class="meals">${meals.map(m => {
               const r = byId.get(m.recipeId);
               const label = r ? `<a href="#/recipe/${r.id}">${esc(r.title)}</a>` : m.recipeId ? `<span class="muted">${t('(deleted recipe)')}</span>` : esc(m.text);
-              return `<li>${r?.image ? `<img src="${esc(r.image)}" alt="" referrerpolicy="no-referrer">` : '<span class="meal-dot">🍽️</span>'}<span class="meal-name">${label}</span>
+              return `<li>${r?.image ? `<img src="${esc(r.image)}" alt="" referrerpolicy="no-referrer">` : `<span class="meal-dot">${soupBowl}</span>`}<span class="meal-name">${label}</span>
                 <button class="icon-btn small" data-del="${k}|${m.id}" aria-label="${t('Remove')}">✕</button></li>`;
             }).join('')}</ul>` : ''}
           </section>`;
@@ -76,7 +76,7 @@ function pickMeal(day, recipes, onPick) {
     <form class="add-item free"><input name="text" placeholder="${t('Or type something, e.g. Leftovers')}" autocomplete="off"><button class="btn small">${t('Add')}</button></form>
     ${recipes.length ? `<div class="search"><input type="search" placeholder="${t('Search recipes or ingredients')}" aria-label="${t('Search')}"></div>
     <div class="pick-recipes">${recipes.map(r => `<button data-id="${r.id}" data-s="${esc([r.title, ...(r.tags || [])].join(' ').toLowerCase())}">
-      ${r.image ? `<img src="${esc(r.image)}" alt="" referrerpolicy="no-referrer">` : '<span class="meal-dot">🍽️</span>'}<span>${esc(r.title)}</span></button>`).join('')}</div>` : `<p class="muted">${t('No recipes yet')}</p>`}`,
+      ${r.image ? `<img src="${esc(r.image)}" alt="" referrerpolicy="no-referrer">` : `<span class="meal-dot">${soupBowl}</span>`}<span>${esc(r.title)}</span></button>`).join('')}</div>` : `<p class="muted">${t('No recipes yet')}</p>`}`,
   (panel, close) => {
     panel.querySelector('form.free').onsubmit = e => {
       e.preventDefault();
