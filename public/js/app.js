@@ -114,12 +114,19 @@ async function renderList(loaded) {
   view.querySelectorAll('.chip').forEach(c => (c.onclick = () => { listTag = c.dataset.tag; renderList(book); }));
 }
 
+// Cards show at most 50 characters of the name; the recipe page shows all of it
+const CARD_NAME_MAX = 50;
+function cardName(title) {
+  const chars = [...String(title)];
+  return chars.length <= CARD_NAME_MAX ? chars.join('') : chars.slice(0, CARD_NAME_MAX - 1).join('').trimEnd() + '…';
+}
+
 function card(r) {
   const time = r.totalTime || ((r.prepTime || 0) + (r.cookTime || 0));
   return `<a class="card" href="#/recipe/${r.id}">
     <div class="thumb">${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : soupBowl}</div>
     <div class="card-body">
-      <h3>${r.favorite ? '<span class="star">★</span> ' : ''}${esc(r.title)}${r._pending ? ` <span class="pending" title="${t('Waiting to sync')}">⏳</span>` : ''}</h3>
+      <h3>${r.favorite ? '<span class="star">★</span> ' : ''}${esc(cardName(r.title))}${r._pending ? ` <span class="pending" title="${t('Waiting to sync')}">⏳</span>` : ''}</h3>
       <p class="muted small">${[tn((r.ingredients || []).length, 'ingredient', 'ingredients'), fmtMins(time)].filter(Boolean).join(' · ')}</p>
     </div></a>`;
 }
