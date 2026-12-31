@@ -53,6 +53,26 @@ test('offline recipe reaches the server after reconnecting', async ({ page, cont
   expect((await response.json()).recipes[0].title).toBe('Offline soup');
 });
 
+test('cards show names of up to 50 characters in full and shorten longer ones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await register(page);
+  const fits = 'Пилешка супа с домашна юфка, картофки и пресен лук';
+  const long = 'Печено агнешко с пресни картофи, спанак, лук и много джоджен';
+  for (const title of [fits, long, 'Баница']) {
+    expect((await page.request.post(base + '/api/recipes', { data: { title } })).ok()).toBe(true);
+  }
+  await page.reload();
+  await expect(page.locator('.card h3', { hasText: 'Пилешка' })).toHaveText(fits);
+  const short = await page.locator('.card h3', { hasText: 'Печено' }).textContent();
+  expect([...short].length).toBeLessThanOrEqual(50);
+  expect(short.endsWith('…')).toBe(true);
+  for (const h of await page.locator('.card h3').all()) {
+    expect(await h.evaluate(e => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().bottom <= e.closest('.card').getBoundingClientRect().bottom)).toBe(true);
+  }
+  await page.locator('.card', { hasText: 'Печено' }).click();
+  await expect(page.locator('h1', { hasText: long })).toBeVisible();
+});
+
 test('the home page shows three recipes per row', async ({ page }) => {
   await register(page);
   for (const title of ['One', 'Two', 'Three', 'Averyveryveryverylongrecipenamewithoutanyspaces']) {
